@@ -2,11 +2,13 @@
 
 Read first: [docs/architecture.md](docs/architecture.md) and [docs/decisions.md](docs/decisions.md).
 
-## Commands (run from the repository root)
-- Install: `npm --prefix code install`
-- Tests (no API key, fake model): `npm --prefix code test`
-- Full run → `output.csv`: `node code/main.js`
-- Sample evals: `node code/evaluation/main.js --samples`
+## Commands (run from `code/`; the dataset is read from `../dataset` or `DATASET_DIR`)
+- Install: `npm install`
+- Tests (no API key, fake model): `npm test`
+- Full run → `../output.csv`: `node --env-file-if-exists=.env main.js`
+- Sample run + field-level score: `node --env-file-if-exists=.env main.js --samples --run-id NAME`, then
+  `node evaluation/sample-eval.js evaluation/runs/NAME/sample_output.csv --split dev|holdout|all`
+- Verdicts per case: `node evaluation/main.js --run traces/<run_id> [--judge traces/<run_id>/judge.json]`
 
 ## Definition of done
 Run the tests (and the sample eval when agent behaviour changed) and show the output. Then commit on branch `solution`.
