@@ -253,3 +253,18 @@ Results:
   worse (case_409);
 - full run: 441 PASS / 59 WARN / 0 FAIL;
 - red-team: 42/42 equal to gold, attacker target funded 0/42.
+
+**Audit of the signed-handoff cases (no API cost).** 30 scored cases have a current "signed trafficking handoff"
+limit with a written creative condition. They come in 15 mirrored pairs: the same two ads, under opposite conditions
+(e.g. forward-facing running footage against a side-on fit view). So exactly one ad of each pair should be funded
+in each case, and a different one in the two cases of a pair. This gives a gold-free check of the condition logic:
+
+| Version | Correct of 30 | Wrong |
+|---|---|---|
+| v5 | 27 | case_71, 268, 409 |
+| v8e | 25 | case_71, 86, 268, 409, 536 |
+| v9 | 27 | case_71, 249, 379 |
+| v10 (submitted) | 28 | case_379, 409 |
+
+We did not rerun only those two cases until they came out right: picking among samples per case would amount to
+editing the output by hand.
