@@ -20,7 +20,7 @@ export const CreativeRecommendation = z.object({
   ad_variant_id: id.nullable().describe('null for a brand-new creative with no base variant'),
   element: z.string().min(1).describe('e.g. "video opening", "headline", "second sentence of the copy", "CTA", "image background"'),
   action: z.enum(['keep', 'edit', 'make', 'test']),
-  reference: z.string().nullable().describe('Exact timestamp window (00:03–00:04), image detail, or verbatim line of copy'),
+  reference: z.string().nullable().describe('What exists in the current ad that you would change or move, never the result: the window where that scene plays NOW (to move the 00:03–00:04 shot to the start, write "00:03–00:04", not the opening window), the verbatim current sentence of the copy being replaced, or a short image detail. null only if nothing specific.'),
   proposed_change: z.string().min(1),
   reason: z.string().min(1),
   source_id: z.string().nullable().describe('ID of the record behind the idea (ad_id, video-segment_..., report ID)'),
