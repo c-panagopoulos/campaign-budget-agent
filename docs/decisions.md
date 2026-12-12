@@ -211,3 +211,23 @@ deterministic logic (ADR-003). Whether a reference is "the right scene" is a jud
 **Result:** samples-v8c dev 27/27 and holdout 10/10 exact, 36 PASS / 1 WARN / 0 FAIL. Specific references match
 gold 4/4. The one remaining mismatch is an image detail written in different words. Uncached repeats: case_01,
 case_10, case_12 and case_33 were exact 3/3, and the creative cases kept their references 2/2.
+
+## ADR-020 · Known limitation: "qualifies" in decision facts anchors the model past written conditions — Proposed, not applied
+**Finding (full-v8e):** case_536 funds ad_205, which passes every numeric check. The signed clearance (ad-limit_849)
+says the reminder placement needs a readable purple title card, and ad_205 does not have one. The agent read that
+condition and still reasoned it away ("that placement is not this scope"). agent-v5, which had no decision-facts
+tool, got this case right. The most likely cause: `get_decision_facts` labels the pair "qualifies" and lists it
+first in `funding_order`. The tool checks only numbers, but its label sounds like a final verdict. This is the
+ADR-003 risk in small form: code output that looks like an answer.
+**Proposed fix:**
+- rename the status to "passes the numeric checks";
+- add one line: "written conditions in ad-limit reasons and the request are not checked here; read them before
+  funding";
+- rename `funding_order` to `numeric_ranking`.
+This needs no new rule in code.
+**Why not applied:** the change alters the tool output for every case, so it needs a full live rerun (about $2.9
+plus the judge). The remaining API budget was $0.85. A partial rerun would touch 238 cases (about $1.4). Narrowing
+it further would require code to interpret the reason text, which ADR-003 and ADR-011 rule out. Mixing versions in
+one submitted run would also break the "one run, one trace set, one usage report" property.
+**Other open items:** case_293 accepts a combined projection instead of the per-booking limit. case_01 omits the
+completed Boston comparison in some runs; the omission exists since agent-v5.
