@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Dataset, readCsv, normaliseRequest } from '../src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from '../src/repo/index.js';
 import { ScriptedModel, fake } from '../src/llm/index.js';
 import { runAgent, Trace } from '../src/agent/index.js';
 import { planToRow } from '../src/output/index.js';
 import { calculate } from '../src/util/calc.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const DATASET = path.join(here, '../../dataset');
+const DATASET = resolveDatasetDir(path.join(here, '..'));
 const ds = new Dataset(DATASET);
 const req = readCsv(path.join(DATASET, 'sample_marketing_requests.csv')).map(normaliseRequest).find((r) => r.case_id === 'case_01');
 const ctx = { creativeCacheDir: path.join(here, '../creatives') };

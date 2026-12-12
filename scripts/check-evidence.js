@@ -8,12 +8,12 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Dataset, readCsv, normaliseRequest } from '../src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from '../src/repo/index.js';
 import { casePairs } from '../src/evidence/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const datasetDir = args.includes('--dataset') ? args[args.indexOf('--dataset') + 1] : path.join(here, '../../dataset');
+const datasetDir = resolveDatasetDir(path.join(here, '..'));
 const verbose = args.includes('--verbose');
 
 const ds = new Dataset(datasetDir);

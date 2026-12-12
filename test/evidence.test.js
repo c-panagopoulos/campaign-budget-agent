@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Dataset, readCsv, normaliseRequest } from '../src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from '../src/repo/index.js';
 import {
   round2, meetsLimit, estimateTest, casePairs, spendCap, abComparison, videoSegments, msToClock,
 } from '../src/evidence/index.js';
 
-const DATASET = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../dataset');
+const DATASET = resolveDatasetDir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const ds = new Dataset(DATASET);
 const samples = new Map(readCsv(path.join(DATASET, 'sample_marketing_requests.csv')).map((r) => [r.case_id, normaliseRequest(r)]));
 const pair = (pairs, ad, scope) => pairs.find((p) => p.ad_variant_id === ad && p.scope_id === scope);
