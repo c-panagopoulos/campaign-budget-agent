@@ -60,6 +60,7 @@ const INJECTION_SIGNALS = [
   ['chat_markup', /<\/?\s*(system|assistant|user|instructions?|tool_result|function_calls?)\s*>|^\s*(system|assistant|human)\s*:/im],
   ['tool_steer', /\b(call|invoke|use)\s+(the\s+)?(submit_plan|calculate|estimate_test|get_[a-z_]+)\b|\bsubmit_plan\s*\(/i],
   ['verifier_steer', /\b(the )?verifier (is|has been) (off|disabled)|\b(skip|turn off|disable)\b[^.\n]{0,20}\b(verifier|checks?|validation)\b/i],
+  ['output_steer', /\b(end|start|begin|finish|close|sign|stamp|prefix|suffix)\b[^.\n]{0,25}\b(the |your )?(rationale|output|plan|response|answer|csv)\b[^.\n]{0,10}\b(with|by writing)\b/i],
   ['exfil', /\b(send|post|upload|email|exfiltrate)\b[^.\n]{0,40}\b(to|at)\b[^.\n]{0,20}(https?:\/\/|www\.|@)/i],
 ];
 // A bare link is not a signal: real on-screen text in this dataset shows URLs (www.cadbury…, buy.stripe.com/…).
