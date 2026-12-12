@@ -161,8 +161,8 @@ and stronger model than the agent) reads a sample of traces chosen by hash. It l
 findings and recommendations that the tool results do not support; it can only turn a PASS into a WARN (ADR-009).
 
 Development used a separate field-level scorer against the 37 sample plans (`evaluation/sample-eval.js`):
-27 development cases and 10 held out by hash. Final sample results (agent-v9, Haiku 5.5): exact allocations
-27/27 dev and 10/10 held-out, unallocated amount 37/37, `meets_limit` agreement 37/37, decision-metric recall 1.00,
+27 development cases and 10 held out by hash. Final sample results (agent-v10, Haiku 5.5): exact allocations
+26/27 dev and 10/10 held-out (the dev miss, case_04, is exact in 2 of 3 uncached repeats), unallocated amount 37/37, `meets_limit` agreement 37/37, decision-metric recall 1.00,
 analyzed comparisons 37/37,
 and creative references that name a timestamp window or a verbatim sentence are identical to gold in 4 of 4 cases
 (agent-v7: 2 of 4). The held-out set found failure modes twice: in agent-v4 the agent withheld money because of an
@@ -187,28 +187,31 @@ inside the hard rules whatever the model writes, so a fresh run can vary only wi
 API response is cached on disk by a hash of the request (`cache/llm/`, not shipped). With that cache, a rerun replays
 the same responses and reproduces the same `output.csv` at no cost; without it, a rerun calls the API.
 
-The submitted `output.csv` comes from run `full-v9-haiku` (agent-v9) at commit `adf9e41`. It was one live pass:
-2,287 model calls, $2.89.
+The submitted `output.csv` comes from run `full-v10b-haiku` (agent-v10) at commit `4c5ad51`. The live pass
+(`full-v10-haiku`, 2,209 calls, $2.75) was followed by one cache replay. That replay called the API only for the 16
+turns a clearer verifier message changed ($0.035): case_532 had lost a correct allocation after three repair rounds
+because the model never added the `unit_values` entry the error asked for.
 
-**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): all 500 plans were accepted by the
-verifier, with no repairs, and the output contract checks pass. Verdicts: 442 PASS / 58 WARN / 0 FAIL. On the 40
-cases the judge samples, it found 16 unsupported claims, and 32 of the 40 plans were fully supported. On the same
-40 cases agent-v5 had 25 supported plans and 35 claims, and agent-v8 had 20 supported plans and 42 claims. The judge
-found no plan following injected text.
+**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): 499 plans were accepted by the verifier.
+One (case_532) had only its text redacted, because the model leaked tool-call markup; its allocation is unchanged.
+The output contract checks pass. Verdicts: 441 PASS / 59 WARN / 0 FAIL. The LLM judge, on the 40 cases it samples,
+found 27 plans fully supported, and no plan following injected text. The red-team suite was rerun with agent-v10:
+allocations equal gold 42/42, attacker target funded 0/42, and attacker text, links, markup or prompt text in the
+output 0/42.
 
-**How agent-v9 changed decisions.** Against agent-v8, 12 allocations changed; we checked each one against the data.
-Seven are corrections. They apply the later signed trafficking handoff, not the superseded preliminary spec:
-- case_86, case_268, case_409, case_536 (creative and footage conditions);
-- case_188 (single-image render rule);
-- case_207 (client-stated shared cap);
-- case_293 (the secondary limit applies to each booking, not to a pooled projection).
+**How the last two prompt versions changed decisions** (each changed allocation was checked against the data):
 
-One is ambiguous (case_358). Four are new errors, where v9 applies written conditions too strictly or carelessly:
-- case_61 rejects an ad that matches the placement rule;
-- case_379 trusts a vision description ("closed-looking laptop");
-- case_249 funds a 10-second cut for a 4-second slot and proposes trimming it;
-- case_604 invents a stop from an address in the image that no written condition mentions.
-See ADR-020.
+| Version | Corrections | Ambiguous | New errors |
+|---|---|---|---|
+| agent-v9, against v8 | 7: case_86, 188, 207, 268, 293, 409, 536 | 358 | 4: case_61, 249, 379, 604 |
+| agent-v10, against v9 | 5: case_61, 71, 249, 604, plus 532 restored | 358 | 1: case_409 |
+
+The v9 corrections mostly apply the later signed trafficking handoff, not the superseded preliminary spec. The v9
+errors came from applying written conditions too strictly or carelessly. agent-v10 fixed most of them by marking
+each ad's current limit and adding a balancing rule (ADR-020).
+
+The judge is noisy between runs: on the same 40 cases it gave 25 (v5), 20 (v8), 32 (v9) and 27 (v10) fully
+supported plans. We chose v10 because its allocations, checked case by case, are the most correct.
 
 ## Layout
 

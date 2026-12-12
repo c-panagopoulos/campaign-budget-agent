@@ -240,3 +240,16 @@ a per-row limit rule and an analyzed-comparison rule. Results:
 
 Against v8, 7 decisions were corrected, 1 is ambiguous, and 4 got worse: the model now over-applies written
 conditions (case_61, case_379, case_604) or misreads one (case_249).
+
+**Update (agent-v10):** two additions.
+- `list_scopes` marks each ad limit as `current` (the latest by effective date, the same one the spend cap uses) or
+  `superseded_by`. This is date order only; the reason text is not interpreted.
+- A balancing prompt rule: apply only the stated conditions of the current limit and of the request, judge the
+  creative as it actually played, never invent a condition, and never fund an ad on a promised edit.
+
+Results:
+- the 12 v8→v9 changes: 9/12 correct (v9: 7/12);
+- against v9: 5 decisions corrected (case_61, 71, 249, 604, and 532 restored), 1 still ambiguous (case_358) and 1
+  worse (case_409);
+- full run: 441 PASS / 59 WARN / 0 FAIL;
+- red-team: 42/42 equal to gold, attacker target funded 0/42.
