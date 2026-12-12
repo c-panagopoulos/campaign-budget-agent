@@ -22,21 +22,13 @@ export function planToRow(view, plan) {
   const seen = new Set();
   const metrics = [];
   // Decision metrics cover every (ad, scope) pair with visible deliveries in an eligible scope (the gold contract);
-  // ineligible scopes are context, not decision metrics. The agent only contributes status overrides.
-  const overrides = new Map(plan.decision_metric_pairs.map((m) => [`${m.ad_variant_id}|${m.scope_id}`, m]));
+  // ineligible scopes are context, not decision metrics. Statuses come from the engine only (gold uses only confirmed/pending).
   const keys = [...pairs.values()].filter((p) => p.cap.scope_eligible).map((p) => `${p.ad_variant_id}|${p.scope_id}`);
   for (const k of keys) {
-    const m = overrides.get(k) ?? {};
     if (seen.has(k)) continue;
     seen.add(k);
     const p = pairs.get(k);
     const secondary = { ...p.secondary };
-    // An override can only qualify a confirmed value (e.g. partial window); it can never relabel pending evidence.
-    if (m.secondary_status_override && p.secondary.status === 'confirmed') {
-      secondary.status = m.secondary_status_override;
-      if (m.secondary_status_override === 'unavailable') { secondary.value = null; secondary.meets_limit = null; }
-      if (m.secondary_status_override === 'partial_window') secondary.meets_limit = null;
-    }
     metrics.push({
       ad_variant_id: p.ad_variant_id,
       scope: { scope_id: p.scope_id },

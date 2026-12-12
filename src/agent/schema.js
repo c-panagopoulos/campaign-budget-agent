@@ -14,8 +14,6 @@ export const Allocation = z.object({
 export const MetricPair = z.object({
   ad_variant_id: id,
   scope_id: id,
-  secondary_status_override: z.enum(['partial_window', 'unavailable']).optional()
-    .describe('Only when the evidence shows the secondary value covers part of the required window, or is unusable'),
 });
 
 export const CreativeRecommendation = z.object({

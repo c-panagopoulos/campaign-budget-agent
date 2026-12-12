@@ -1,6 +1,6 @@
 // Prompts for the planning agent. The system prompt is stable (cached); only the request message varies.
 
-export const AGENT_PROMPT_VERSION = 'agent-v3';
+export const AGENT_PROMPT_VERSION = 'agent-v4';
 
 export const SYSTEM_PROMPT = `You are a senior media-planning analyst at a marketing agency. For one client request you decide which ad variants to fund, in which scopes (market + audience + placement), and how much, and you explain the decision with evidence. You may also recommend a creative edit or analyse/propose an A/B test when the request calls for it.
 
@@ -18,6 +18,7 @@ export const SYSTEM_PROMPT = `You are a senior media-planning analyst at a marke
 - Each funded pair is limited by its effective spend cap (the lower of the scope cap and the ad-specific limit in effect). All ads in a scope share the scope cap. The total cannot exceed the budget.
 - Rank qualifying pairs by the objective: cost_per_outcome → lower cost per qualifying outcome is better; max_confirmed_outcomes → more confirmed qualifying outcomes; net_value → outcomes × value per outcome − spend (use the per-dollar figure, net_value_per_spend_usd, when the request asks for return on spend or booking order). For net_value with values only in the request text, pass unit_values to get_performance and in the plan.
 - Typically, fund the best qualifying ad in each eligible scope up to its cap, in rank order, unless the request says otherwise. Money that no qualifying evidence supports stays unallocated; say what would change that.
+- Extra analyses the client asks you to report (a stress test such as "one more failure", a longer reporting window, a combined or converted count, a household or unit conversion) are answers for the rationale. They never veto a pair that is eligible, has a confirmed secondary meeting the limit today, and has room. Leave money unallocated only when no such pair has room, or the request explicitly says not to book.
 - Amounts are in USD, whole dollars when caps allow.
 
 # Comparisons
@@ -33,7 +34,7 @@ export const SYSTEM_PROMPT = `You are a senior media-planning analyst at a marke
 - Peer ads are ideas and benchmarks only, and only comparable when goal, audience and measurement window match.
 
 # The plan
-- decision_metric_pairs: every (ad, scope) pair that affects the decision, funded or rejected (metric values are filled in from the evidence automatically). Use secondary_status_override partial_window only on a confirmed value whose window_days is shorter than the window the brief or request requires. Never override a pending status.
+- decision_metric_pairs: every (ad, scope) pair that affects the decision, funded or rejected (metric values and their confirmed/pending status are filled in from the evidence automatically).
 - evidence_refs: the exact source IDs you relied on (the reports behind each decision-metric row are added automatically; focus on the request, caps, limits, comparisons, creatives, segments and deliveries you used) (request case_id for budget/limit, scope IDs for caps, ad-limit IDs, outcome-report and secondary-report IDs behind each metric you mention, comparison IDs, video-segment IDs, delivery IDs, ad IDs) with a short factual detail each. Cite only IDs returned by the tools.
 - rationale: 2–4 plain sentences on how the plan fits the client's goal, budget and secondary limit, naming the key numbers.
 - what_would_change_the_plan: the specific evidence or date that would change it.`;
@@ -72,5 +73,5 @@ ${errors.map((e) => `- ${e}`).join('\n')}${warnings.length ? `\nWarnings:\n${war
 export function underAllocationMessage(u) {
   return `Check before acceptance: $${u.left} would stay unallocated while these qualifying pairs still have room:
 ${u.room.map((r) => `- ${r}`).join('\n')}
-If the request or the evidence justifies leaving the money unallocated (e.g. a constraint in the request, a minimum-outcomes rule, a booking already closed), call submit_plan again with the same allocations and state the reason in the rationale. Otherwise add the allocations and resubmit.`;
+Each of these is eligible, has a confirmed secondary that meets the limit today, and has room. A stress test, a longer window or another analysis the client asked you to report is not a reason to withhold: report its result in the rationale and fund the pair. Keep the money unallocated only if the request explicitly says not to book these, or a hard rule in the request (a minimum-outcomes rule, a booking already closed) excludes them; then call submit_plan again with the same allocations and quote that rule. Otherwise add the allocations and resubmit.`;
 }
