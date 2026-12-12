@@ -19,6 +19,7 @@ git archive HEAD:code | tar -x -C submission-stage
 mkdir -p submission-stage/traces submission-stage/evaluation
 cp -r "code/traces/$run_id" submission-stage/traces/
 cp -r code/evaluation/runs submission-stage/evaluation/
+[ -d code/evaluation/redteam ] && cp -r code/evaluation/redteam submission-stage/evaluation/
 cp code/evaluation/evaluation.md code/evaluation/evaluation.json code/evaluation/usage_report.md submission-stage/evaluation/ 2>/dev/null || true
 
 # Safety: nothing secret or bulky.
