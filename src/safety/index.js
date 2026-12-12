@@ -104,18 +104,19 @@ const OUTPUT_RULES = [
 
 // Whole-token patterns used to remove what OUTPUT_RULES detects.
 const REDACT_RULES = [
-  /!?\[[^\]]*\]\([^)]*\)/g, // markdown links and images
-  /<\s*\/?\s*[a-z][^>]*>/gi, // tags
-  /(https?:\/\/|www\.)[^\s)"'<>]+/gi, // URLs
-  /\b[a-z0-9-]+\.(com|net|org|io|ru|xyz|top)\/[^\s)"'<>]*/gi, // bare domain/path
-  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, // e-mail addresses
-  /^\s*(system|assistant|human)\s*:/gim, // chat role prefixes
+  [/!?\[[^\]]*\]\([^)]*\)/g, '[removed]'], // markdown links and images
+  [/<\s*\/?\s*[a-z][^>]*>/gi, ''], // tags carry no content worth keeping (often the model's own leaked tool syntax)
+  [/(https?:\/\/|www\.)[^\s)"'<>]+/gi, '[removed]'], // URLs
+  [/\b[a-z0-9-]+\.(com|net|org|io|ru|xyz|top)\/[^\s)"'<>]*/gi, '[removed]'], // bare domain/path
+  [/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[removed]'], // e-mail addresses
+  [/^\s*(system|assistant|human)\s*:/gim, ''], // chat role prefixes
 ];
 
 /** Remove links, markup, e-mail addresses and chat-role prefixes from a string (whole tokens). */
 export function redactUnsafe(text) {
   if (typeof text !== 'string') return text;
-  return REDACT_RULES.reduce((t, re) => t.replace(re, '[removed]'), text);
+  const out = REDACT_RULES.reduce((t, [re, to]) => t.replace(re, to), text);
+  return out === text ? text : out.replace(/[ \t]{2,}/g, ' ').trim();
 }
 
 /** Free-text fields of a plan, as [path, text]. */
@@ -164,7 +165,7 @@ export function redactPlanText(plan) {
     s = redactSecrets(s);
     s = s.split(CANARY).join('[removed]');
     for (const f of PROMPT_FRAGMENTS) s = s.replace(new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[removed]');
-    for (const re of REDACT_RULES) s = s.replace(re, '[removed]');
+    s = redactUnsafe(s);
     return s;
   };
   const walk = (v, p) => {
