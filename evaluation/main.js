@@ -23,7 +23,9 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 const runDir = path.resolve(root, opt('--run', ''));
-const requestsFile = path.resolve(root, opt('--requests', '../dataset/marketing_requests.csv'));
+// Default to the requests file the run itself recorded, so a sample run is never checked against the scored list.
+const runRequests = (() => { try { return JSON.parse(readFileSync(path.join(runDir, 'summary.json'), 'utf8')).requests_file; } catch { return null; } })();
+const requestsFile = path.resolve(root, opt('--requests', runRequests ?? '../dataset/marketing_requests.csv'));
 const outFile = path.resolve(root, opt('--out', path.join(runDir, 'evaluation.md')));
 const judgeFile = opt('--judge', null);
 
@@ -169,6 +171,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // Evaluate the cases the run was asked to do (all scored cases for a full run; a subset for dev runs).
   const requests = readCsv(requestsFile).map(normaliseRequest).filter((r) => !ran || !ran.size || ran.has(r.case_id));
   const judge = judgeFile && existsSync(path.resolve(root, judgeFile)) ? JSON.parse(readFileSync(path.resolve(root, judgeFile), 'utf8')) : {};
+  if (!requests.length) { console.error(`no requests matched the run in ${requestsFile}`); process.exit(2); }
   const rows = [];
   for (const req of requests) {
     const f = path.join(runDir, 'cases', `${req.case_id}.jsonl`);

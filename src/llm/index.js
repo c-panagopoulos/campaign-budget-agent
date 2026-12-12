@@ -20,9 +20,9 @@ export const PRICING = {
 };
 
 export const MODELS = {
-  agent: process.env.AGENT_MODEL || 'claude-sonnet-5-5',
+  agent: process.env.AGENT_MODEL || 'claude-haiku-5-5', // ADR-001 (revised): same dev accuracy as Sonnet at ~1/11 the cost
   vision: process.env.VISION_MODEL || 'claude-sonnet-5-5',
-  judge: process.env.JUDGE_MODEL || 'claude-haiku-5-5',
+  judge: process.env.JUDGE_MODEL || 'claude-sonnet-5-5', // a different, stronger model than the agent
 };
 
 /** Stable JSON (sorted keys) so the same request always hashes the same way. */

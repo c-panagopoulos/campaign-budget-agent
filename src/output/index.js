@@ -21,13 +21,18 @@ export function planToRow(view, plan) {
 
   const seen = new Set();
   const metrics = [];
-  for (const m of plan.decision_metric_pairs) {
-    const k = `${m.ad_variant_id}|${m.scope_id}`;
-    if (seen.has(k) || !pairs.has(k)) continue;
+  // Decision metrics cover every (ad, scope) pair with visible deliveries in an eligible scope (the gold contract);
+  // ineligible scopes are context, not decision metrics. The agent only contributes status overrides.
+  const overrides = new Map(plan.decision_metric_pairs.map((m) => [`${m.ad_variant_id}|${m.scope_id}`, m]));
+  const keys = [...pairs.values()].filter((p) => p.cap.scope_eligible).map((p) => `${p.ad_variant_id}|${p.scope_id}`);
+  for (const k of keys) {
+    const m = overrides.get(k) ?? {};
+    if (seen.has(k)) continue;
     seen.add(k);
     const p = pairs.get(k);
     const secondary = { ...p.secondary };
-    if (m.secondary_status_override) {
+    // An override can only qualify a confirmed value (e.g. partial window); it can never relabel pending evidence.
+    if (m.secondary_status_override && p.secondary.status === 'confirmed') {
       secondary.status = m.secondary_status_override;
       if (m.secondary_status_override === 'unavailable') { secondary.value = null; secondary.meets_limit = null; }
       if (m.secondary_status_override === 'partial_window') secondary.meets_limit = null;
@@ -70,6 +75,22 @@ export function planToRow(view, plan) {
     evidence.push({ source_id: r.source_id, detail: r.detail });
   }
 
+  // Citations behind every reported metric are added from the evidence engine (the code knows exactly which
+  // reports produced each number), so the agent's own citations are completed, never replaced.
+  const cited = new Set(evidence.map((r) => r.source_id));
+  const addRef = (source_id, detail) => { if (!cited.has(source_id)) { cited.add(source_id); evidence.push({ source_id, detail }); } };
+  for (const m of metrics) {
+    const p = pairs.get(`${m.ad_variant_id}|${m.scope.scope_id}`);
+    for (const ref of metricSourceRefs(view, p)) addRef(ref.source_id, ref.detail);
+  }
+  for (const a of plan.allocations) {
+    const p = pairs.get(`${a.ad_variant_id}|${a.scope_id}`);
+    if (!p?.cap) continue;
+    const scope = view.scope(a.scope_id);
+    if (scope.max_spend_usd !== null) addRef(a.scope_id, `Eligible placement in ${scope.region || scope.country}. Spend cap $${num(scope.max_spend_usd)}.`);
+    if (p.cap.ad_limit) addRef(p.cap.ad_limit.limit_id, `${a.ad_variant_id} limited to $${num(p.cap.ad_limit.max_spend_usd)} in ${scope.region || scope.country}: ${p.cap.ad_limit.reason}`);
+  }
+
   const rationale = [plan.rationale.trim(), plan.what_would_change_the_plan ? `What would change the plan: ${plan.what_would_change_the_plan.trim()}` : '']
     .filter(Boolean).join(' ').replace(/\s+/g, ' ');
 
@@ -87,4 +108,32 @@ export function planToRow(view, plan) {
 
 export function rowsToCsv(rows) {
   return stringify(rows, { header: true, columns: HEADER, record_delimiter: '\n' });
+}
+
+const fmtDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const humanMetric = (name) => name.split('_').join(' ').replace(/^./, (c) => c.toUpperCase());
+
+/** Generated, factual citations for the outcome and secondary reports behind one (ad, scope) metric row. */
+export function metricSourceRefs(view, p) {
+  if (!p) return [];
+  const req = view.request;
+  const scope = view.scope(p.scope_id);
+  const place = scope ? (scope.region || scope.country) : p.scope_id;
+  const refs = [];
+  for (const deliveryId of p.deliveries) {
+    const latest = (rows, field, name) => rows.filter((r) => r[field] === name).at(-1);
+    const o = latest(view.outcomeReports(deliveryId), 'event', req.success_event);
+    if (o) {
+      refs.push({ source_id: o.report_id, detail: o.count === null
+        ? `${place} qualifying outcomes for ${p.ad_variant_id} are pending${o.settles_on ? `; expected ${fmtDate(o.settles_on)}` : ''}.`
+        : `${place} qualifying outcome report for ${p.ad_variant_id}: ${o.count} from $${num(p.spend_usd)} spend.` });
+    }
+    const s = latest(view.secondaryReports(deliveryId), 'metric', req.secondary_metric);
+    if (s) {
+      refs.push({ source_id: s.report_id, detail: s.numerator === null
+        ? `${humanMetric(req.secondary_metric)} for ${p.ad_variant_id} in ${place} is pending${s.settles_on ? `. Expected ${fmtDate(s.settles_on)}` : ''}.`
+        : `${humanMetric(req.secondary_metric)} for ${p.ad_variant_id} in ${place} was ${s.numerator} of ${s.denominator} over ${s.window_days} days.` });
+    }
+  }
+  return refs;
 }

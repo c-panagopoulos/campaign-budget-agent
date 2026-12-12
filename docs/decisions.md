@@ -2,11 +2,17 @@
 
 Each entry: decision, why, and the alternatives rejected. Status: Proposed → Accepted by the owner.
 
-## ADR-001 · Provider: Anthropic Claude Sonnet 5.5, paid API — Accepted
+## ADR-001 · Provider: Anthropic, paid API; agent model chosen by measurement — Accepted (revised)
 **Why:** One model covers text, tool use and vision. A full run costs tens of dollars. Free tiers (e.g. Groq) have
 daily token caps far below what a 500-request agent run needs, and Groq has no video-capable vision.
-**Rejected:** a free tier with a backup mode (this hit its quota in Oct 2026); Opus 5.5 (2× the cost; to be compared only if
-the evals show a gap). Haiku 5.5 is kept as a **comparison model** on the 37 samples.
+**Rejected:** a free tier with a backup mode (this hit its quota in Oct 2026); Opus 5.5 (2× the cost of Sonnet).
+
+**Revision (measured on the 27 dev samples, prompt agent-v2):** both Sonnet 5.5 and Haiku 5.5 reproduced 27/27 exact gold
+allocations and unallocated amounts. Sonnet: status/meets_limit agreement 26/27, citation precision 0.94, $0.058/case.
+Haiku: 25/27, 0.81, $0.005/case. The decision accuracy comes mostly from the architecture (code computes, verifier
+enforces), so the model mainly affects the prose. With a 20 EUR budget a Sonnet run of all 500 (~$29) does not fit.
+**Decision:** Haiku 5.5 runs the agent; Sonnet 5.5 does the vision analysis (once, cached), the LLM judge (different,
+stronger model than the agent), and remains the comparison model. We revisit this if the evals show Haiku is not enough.
 
 ## ADR-002 · Language: Node.js 24 — Accepted
 **Why:** The owner is a PERN developer and must explain the code in the interview.
