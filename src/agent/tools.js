@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import {
-  casePairs, scopeSummary, abComparison, videoSegments, peerBenchmarks, estimateTest, describeScope,
+  casePairs, decisionFacts, scopeSummary, abComparison, videoSegments, peerBenchmarks, estimateTest, describeScope,
 } from '../evidence/index.js';
 import { readCreative } from '../creative/index.js';
 import { readLayouts } from '../creative/layout.js';
@@ -190,6 +190,16 @@ export function buildTools(view, ctx) {
         const r = peerBenchmarks(view);
         note(r.map((a) => [a.ad_id, a.deliveries.map((d) => [d.delivery_id, d.outcome_reports.map((x) => x.report_id), d.secondary_reports.map((x) => x.report_id)])]));
         return { peers: r };
+      },
+    },
+    {
+      name: 'get_decision_facts',
+      description: 'Deterministic decision summary (ADR-018). Call it after get_performance and before writing the rationale and what_would_change_the_plan. Per (ad, scope) pair: why it can or cannot be funded today, its effective cap and its headroom (counted events before it would breach the limit at the same denominator). Also the ranking inside each eligible scope, how caps combine, the limit direction in words, and the complete list of reports still pending at the cutoff (or an explicit none). State these facts as given; do not contradict them. For net_value requests pass the same unit_values as to get_performance.',
+      schema: z.object({ unit_values: UnitValues }),
+      run: ({ unit_values }) => {
+        const f = decisionFacts(view, econFrom(unit_values));
+        note(f.pairs.map((x) => [x.scope_id, x.ad_variant_id]));
+        return f;
       },
     },
     {

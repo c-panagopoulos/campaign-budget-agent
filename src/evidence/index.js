@@ -386,3 +386,74 @@ export function visibleSourceIds(view) {
   }
   return ids;
 }
+
+/**
+ * Decision facts (ADR-018): the deterministic facts behind "what would change the plan", so the model states them
+ * instead of re-deriving them: why each pair can or cannot be funded, the ranking inside each eligible scope, which
+ * reports are still pending (or an explicit none), the direction of the limit in words, how caps combine, and how
+ * much headroom each qualifying pair has before it would breach the limit at its current denominator.
+ */
+export function decisionFacts(view, econByAd = {}) {
+  const req = view.request;
+  const op = req.secondary_operator;
+  const lim = req.secondary_limit_pct;
+  const metric = req.secondary_metric;
+  const lowerIsBetter = req.objective === 'cost_per_outcome';
+  const limitRule = op.startsWith('<')
+    ? `${metric} passes while it is ${op} ${lim}%; a pair fails if its rate rises above ${lim}%${op === '<' ? ' or reaches it' : ''}.`
+    : `${metric} passes while it is ${op} ${lim}%; a pair fails if its rate falls below ${lim}%${op === '>' ? ' or reaches it' : ''}.`;
+  const deadline = req.decision_deadline;
+  const pairs = casePairs(view, econByAd);
+  const facts = [];
+  const pending = [];
+  for (const p of pairs) {
+    const ad = view.ad(p.ad_variant_id);
+    const f = { ad_variant_id: p.ad_variant_id, scope_id: p.scope_id, primary: `${p.primary.name} ${p.primary.value ?? 'n/a'} (${p.primary.status})`,
+      secondary: p.secondary.value === null ? `pending` : `${p.secondary.value}% (${p.secondary.numerator}/${p.secondary.denominator}, ${p.secondary.status})` };
+    if (!p.cap.scope_eligible) f.status = 'not fundable: scope is not eligible';
+    else if (ad?.ad_source !== 'campaign') f.status = 'not fundable: peer ad (benchmark only)';
+    else if (p.secondary.status !== 'confirmed') f.status = 'not fundable today: secondary metric pending';
+    else if (p.primary.status !== 'confirmed') f.status = 'not fundable today: primary metric pending';
+    else if (p.secondary.meets_limit !== true) f.status = `not fundable: ${p.secondary.value}% does not meet ${op} ${lim}%`;
+    else {
+      f.status = 'qualifies';
+      f.effective_cap_usd = p.cap.effective_cap_usd;
+      const { numerator: n, denominator: d } = p.secondary;
+      if (typeof n === 'number' && typeof d === 'number' && d > 0) {
+        if (op.startsWith('<')) {
+          const maxBad = Math.floor((lim / 100) * d + 1e-9) - (op === '<' && Number.isInteger((lim / 100) * d) ? 1 : 0);
+          f.headroom = `${Math.max(0, maxBad - n)} more counted event(s) at the same denominator (${d}) before it would exceed the limit`;
+        } else {
+          const minGood = Math.ceil((lim / 100) * d - 1e-9) + (op === '>' && Number.isInteger((lim / 100) * d) ? 1 : 0);
+          f.headroom = `${Math.max(0, n - minGood)} fewer counted event(s) at the same denominator (${d}) before it would fall below the limit`;
+        }
+      }
+    }
+    for (const x of p.pending) {
+      if (!p.cap.scope_eligible || ad?.ad_source !== 'campaign') continue;
+      pending.push({ report_id: x.report_id, kind: x.kind, ad_variant_id: p.ad_variant_id, scope_id: p.scope_id, settles_on: x.settles_on ?? null,
+        settles_before_deadline: x.settles_on && deadline ? x.settles_on <= deadline : null });
+    }
+    facts.push(f);
+  }
+  const scopes = view.scopes().filter((s) => s.eligible === 1).map((s) => {
+    const q = facts.filter((f) => f.scope_id === s.scope_id && f.status === 'qualifies');
+    const val = (f) => pairs.find((p) => p.ad_variant_id === f.ad_variant_id && p.scope_id === f.scope_id).primary.value;
+    q.sort((a, b) => (lowerIsBetter ? val(a) - val(b) : val(b) - val(a)));
+    return {
+      scope_id: s.scope_id, label: describeScope(s), scope_cap_usd: s.max_spend_usd,
+      cap_rule: s.max_spend_usd === null ? 'no scope cap' : `all ads in this scope share its $${s.max_spend_usd} cap; an ad limit can lower one ad's cap further`,
+      qualifying_in_rank_order: q.map((f) => `${f.ad_variant_id} (${f.primary}, cap $${f.effective_cap_usd})`),
+    };
+  });
+  return {
+    objective: `${req.objective} (${lowerIsBetter ? 'lower' : 'higher'} is better)`,
+    limit_rule: limitRule,
+    decision_deadline: deadline,
+    eligible_scopes: scopes,
+    ineligible_scopes: view.scopes().filter((s) => s.eligible !== 1).map((s) => s.scope_id),
+    pairs: facts,
+    pending_reports: pending.length ? pending : 'none: every report behind the eligible campaign pairs is settled at the cutoff',
+    note: 'Caps are per scope (not shared across scopes) unless the request states a shared cap. Headroom assumes the denominator stays the same.',
+  };
+}
