@@ -446,8 +446,21 @@ export function decisionFacts(view, econByAd = {}) {
       qualifying_in_rank_order: q.map((f) => `${f.ad_variant_id} (${f.primary}, cap $${f.effective_cap_usd})`),
     };
   });
+  const pairOf = (f) => pairs.find((p) => p.ad_variant_id === f.ad_variant_id && p.scope_id === f.scope_id);
+  const orderBy = (get, label) => {
+    const o = facts.filter((f) => f.status === 'qualifies' && typeof get(pairOf(f)) === 'number')
+      .sort((a, b) => (lowerIsBetter ? get(pairOf(a)) - get(pairOf(b)) : get(pairOf(b)) - get(pairOf(a))))
+      .map((f) => `${f.ad_variant_id} in ${f.scope_id} (${label(pairOf(f))}, cap $${f.effective_cap_usd})`);
+    return o.length ? o : 'no qualifying pair';
+  };
+  const orders = { funding_order: orderBy((p) => p.primary.value, (p) => `${p.primary.name} ${p.primary.value}`) };
+  if (req.objective === 'net_value') {
+    orders.funding_order_per_dollar = orderBy((p) => p.economics?.net_value_per_spend_usd, (p) => `net value per spend $${p.economics?.net_value_per_spend_usd}`);
+  }
   return {
     objective: `${req.objective} (${lowerIsBetter ? 'lower' : 'higher'} is better)`,
+    ...orders,
+    funding_order_rule: `Default order for funding across all eligible scopes: best qualifying pair first, each up to its cap, until the budget runs out, unless the request sets another order or rule.${req.objective === 'net_value' ? ' Use funding_order_per_dollar when the request asks for return on spend, per-dollar value or a booking order; otherwise funding_order.' : ''} The ads in one scope together get at most the scope cap.`,
     limit_rule: limitRule,
     decision_deadline: deadline,
     eligible_scopes: scopes,
