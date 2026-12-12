@@ -1,6 +1,6 @@
 # Architecture: campaign budget agent
 
-Status: **DRAFT v0.1, for review by the owner.** Open decisions are marked **[DECISION]**.
+Status: **v0.2, accepted by the owner.** Decisions and their reasons: [decisions.md](decisions.md).
 
 ## 1. The problem in one paragraph
 
@@ -95,25 +95,33 @@ a frame on demand for a specific timestamp.
 - **Proposed test cost** = both arms + one-time fees; `available_for_test_usd` = budget − rollout allocations;
   `fits_deadline` only when the request gives a date for using the result.
 
-## 6. Evaluation (two layers)
+## 6. Harness rules (ADR-012, ADR-013)
+
+- Every `tool_use` is validated before it runs; an invalid call returns `is_error: true` and counts against the budget.
+- Limits: `maxSteps`, `maxToolCalls`, 2 repair rounds, a per-case timeout. Reaching a limit → fail closed.
+- Tools accept only IDs that belong to the current case (poka-yoke) and return the source IDs to cite.
+- One Zod schema per tool → both the model-facing `input_schema` and the runtime validator.
+
+## 7. Evaluation (two layers, ADR-014)
 
 1. **Sample accuracy (37 worked plans).** Field-level scores, not just "decision correct": exact allocation
    match, unallocated amount, `meets_limit` agreement per (ad, scope), comparison status/IDs, test feasibility
-   fields, and evidence-ref recall. This is the development loop; the cases are tagged by failure mode.
+   fields, and evidence-ref recall. This is the development loop; the cases are tagged by failure mode, split
+   27 dev / 10 held-out.
 2. **Full-run verdicts (500 scored).** From the traces, per case: **Evidence** (brief and all case scopes retrieved,
    no post-cutoff IDs), **Reasoning** (reported metrics = recomputed metrics, comparison claims consistent with arm
    results, test cost math), **Decision** (budget, eligibility, caps, secondary limit). The verdict is PASS / WARN / FAIL
    with reasons → `evaluation/evaluation.md`.
 3. **Usage report** from the ledger → `evaluation/usage_report.md`.
 
-## 7. Reproducibility and cost
+## 8. Reproducibility and cost
 
 - LLM responses are cached by request hash; a rerun with a warm cache reproduces `output.csv` byte for byte.
 - The first full run is nondeterministic (model sampling); this is documented in the README.
 - Estimated full run on Sonnet 5.5: tens of dollars. Prompt caching is used for the stable system prompt + tool definitions.
 - Concurrency: about 6–8 cases in parallel, with the SDK's built-in retries on 429.
 
-## 8. Tech stack
+## 9. Tech stack
 
 Node.js 24 (ESM) · `@anthropic-ai/sdk` · built-in `node:sqlite` (no native build) · `zod` (plan schema) ·
 `ffmpeg` (system) for frames · `node --test` for unit tests. Entry: `node code/main.js` → `output.csv`.
