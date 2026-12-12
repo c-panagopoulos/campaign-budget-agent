@@ -41,7 +41,7 @@ export async function runAgent({ view, llm, model, effort = 'medium', ctx, trace
   trace.add('start', { model, effort, prompt_version: AGENT_PROMPT_VERSION, request: req });
 
   const finish = (plan, status, repairs = []) => {
-    trace.add('final', { status, repairs, plan });
+    trace.add('final', { status, repairs, plan, retrieved: [...state.retrieved].sort(), steps, tool_calls: toolCalls });
     return { plan, status, repairs, verifier: verifierLog, steps, toolCalls, retrieved: [...state.retrieved] };
   };
 
