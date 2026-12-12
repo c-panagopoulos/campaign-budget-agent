@@ -194,7 +194,7 @@ export function buildTools(view, ctx) {
     },
     {
       name: 'get_decision_facts',
-      description: 'Deterministic decision summary (ADR-018). Call it after get_performance and before writing the rationale and what_would_change_the_plan. Per (ad, scope) pair: why it can or cannot be funded today, its effective cap and its headroom (counted events before it would breach the limit at the same denominator). Also the ranking inside each eligible scope, how caps combine, the limit direction in words, and the complete list of reports still pending at the cutoff (or an explicit none). State these facts as given; do not contradict them. For net_value requests pass the same unit_values as to get_performance.',
+      description: 'Deterministic decision summary (ADR-018). Call it after get_performance and before writing the rationale and what_would_change_the_plan. Per (ad, scope) pair: whether it passes the numeric checks or why not, its effective cap and its headroom (the last passing and the first failing count at the same denominator). Also the ranking inside each eligible scope, how caps combine, the limit direction in words, and the complete list of reports still pending at the cutoff (or an explicit none). State these facts as given; do not contradict them. It does not check written conditions (ad-limit reasons, clearances, request rules): those are yours to apply. For net_value requests pass the same unit_values as to get_performance.',
       schema: z.object({ unit_values: UnitValues }),
       run: ({ unit_values }) => {
         const f = decisionFacts(view, econFrom(unit_values));

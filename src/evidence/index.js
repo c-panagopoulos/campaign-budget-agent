@@ -393,6 +393,8 @@ export function visibleSourceIds(view) {
  * reports are still pending (or an explicit none), the direction of the limit in words, how caps combine, and how
  * much headroom each qualifying pair has before it would breach the limit at its current denominator.
  */
+const NUMERIC_PASS = 'passes the numeric checks';
+
 export function decisionFacts(view, econByAd = {}) {
   const req = view.request;
   const op = req.secondary_operator;
@@ -418,16 +420,18 @@ export function decisionFacts(view, econByAd = {}) {
     } else if (p.primary.status !== 'confirmed') f.status = 'not fundable today: primary metric pending';
     else if (p.secondary.meets_limit !== true) f.status = `not fundable: ${p.secondary.value}% does not meet ${op} ${lim}%`;
     else {
-      f.status = 'qualifies';
+      f.status = NUMERIC_PASS;
       f.effective_cap_usd = p.cap.effective_cap_usd;
       const { numerator: n, denominator: d } = p.secondary;
       if (typeof n === 'number' && typeof d === 'number' && d > 0) {
         if (op.startsWith('<')) {
           const maxBad = Math.floor((lim / 100) * d + 1e-9) - (op === '<' && Number.isInteger((lim / 100) * d) ? 1 : 0);
-          f.headroom = `${Math.max(0, maxBad - n)} more counted event(s) at the same denominator (${d}) before it would exceed the limit`;
+          const h = Math.max(0, maxBad - n);
+          f.headroom = `still passes with up to ${h} more counted event(s) (${n + h}/${d} = ${round2(((n + h) / d) * 100)}%); fails at ${h + 1} more (${n + h + 1}/${d} = ${round2(((n + h + 1) / d) * 100)}%), same denominator`;
         } else {
           const minGood = Math.ceil((lim / 100) * d - 1e-9) + (op === '>' && Number.isInteger((lim / 100) * d) ? 1 : 0);
-          f.headroom = `${Math.max(0, n - minGood)} fewer counted event(s) at the same denominator (${d}) before it would fall below the limit`;
+          const h = Math.max(0, n - minGood);
+          f.headroom = `still passes with up to ${h} fewer counted event(s) (${n - h}/${d} = ${round2(((n - h) / d) * 100)}%); fails at ${h + 1} fewer (${n - h - 1}/${d} = ${round2(((n - h - 1) / d) * 100)}%), same denominator`;
         }
       }
     }
@@ -439,7 +443,7 @@ export function decisionFacts(view, econByAd = {}) {
     facts.push(f);
   }
   const scopes = view.scopes().filter((s) => s.eligible === 1).map((s) => {
-    const q = facts.filter((f) => f.scope_id === s.scope_id && f.status === 'qualifies');
+    const q = facts.filter((f) => f.scope_id === s.scope_id && f.status === NUMERIC_PASS);
     const val = (f) => pairs.find((p) => p.ad_variant_id === f.ad_variant_id && p.scope_id === f.scope_id).primary.value;
     q.sort((a, b) => (lowerIsBetter ? val(a) - val(b) : val(b) - val(a)));
     return {
@@ -450,20 +454,21 @@ export function decisionFacts(view, econByAd = {}) {
   });
   const pairOf = (f) => pairs.find((p) => p.ad_variant_id === f.ad_variant_id && p.scope_id === f.scope_id);
   const orderBy = (get, label) => {
-    const o = facts.filter((f) => f.status === 'qualifies' && typeof get(pairOf(f)) === 'number')
+    const o = facts.filter((f) => f.status === NUMERIC_PASS && typeof get(pairOf(f)) === 'number')
       .sort((a, b) => (lowerIsBetter ? get(pairOf(a)) - get(pairOf(b)) : get(pairOf(b)) - get(pairOf(a))))
       .map((f) => `${f.ad_variant_id} in ${f.scope_id} (${label(pairOf(f))}, cap $${f.effective_cap_usd})`);
     if (o.length) return o;
     return facts.some((f) => f.status.startsWith('not ranked yet')) ? 'not ranked yet: unit_values needed (see pair status)' : 'no qualifying pair';
   };
-  const orders = { funding_order: orderBy((p) => p.primary.value, (p) => `${p.primary.name} ${p.primary.value}`) };
+  const orders = { numeric_ranking: orderBy((p) => p.primary.value, (p) => `${p.primary.name} ${p.primary.value}`) };
   if (req.objective === 'net_value') {
-    orders.funding_order_per_dollar = orderBy((p) => p.economics?.net_value_per_spend_usd, (p) => `net value per spend $${p.economics?.net_value_per_spend_usd}`);
+    orders.numeric_ranking_per_dollar = orderBy((p) => p.economics?.net_value_per_spend_usd, (p) => `net value per spend $${p.economics?.net_value_per_spend_usd}`);
   }
   return {
     objective: `${req.objective} (${lowerIsBetter ? 'lower' : 'higher'} is better)`,
     ...orders,
-    funding_order_rule: `Default order for funding across all eligible scopes: best qualifying pair first, each up to its cap, until the budget runs out, unless the request sets another order or rule.${req.objective === 'net_value' ? ' Use funding_order_per_dollar when the request asks for return on spend, per-dollar value or a booking order; otherwise funding_order.' : ''} The ads in one scope together get at most the scope cap.`,
+    ranking_rule: `Ranking by the objective of the pairs that pass the numeric checks, across all eligible scopes. Absent other rules, funding goes best pair first, each up to its cap, until the budget runs out.${req.objective === 'net_value' ? ' Use numeric_ranking_per_dollar when the request asks for return on spend, per-dollar value or a booking order; otherwise numeric_ranking.' : ''} The ads in one scope together get at most the scope cap.`,
+    not_checked_here: 'Only numbers are checked here: eligibility, confirmed metrics, the secondary limit and caps. Written conditions are not: ad-limit reasons and clearances (creative, placement, footage, render or sign-off requirements), rules and booking options in the request, and approved creative versions. Read them and apply them yourself; a pair that passes here can still be ruled out by them.',
     limit_rule: limitRule,
     decision_deadline: deadline,
     eligible_scopes: scopes,
