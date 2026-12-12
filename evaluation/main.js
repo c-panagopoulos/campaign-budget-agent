@@ -15,7 +15,7 @@
 import path from 'node:path';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Dataset, readCsv, normaliseRequest } from '../src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from '../src/repo/index.js';
 import { casePairs, visibleSourceIds, round2, abComparison } from '../src/evidence/index.js';
 import { verifyPlan, econFromPlan } from '../src/verify/index.js';
 
@@ -25,7 +25,7 @@ const opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 const runDir = path.resolve(root, opt('--run', ''));
 // Default to the requests file the run itself recorded, so a sample run is never checked against the scored list.
 const runRequests = (() => { try { return JSON.parse(readFileSync(path.join(runDir, 'summary.json'), 'utf8')).requests_file; } catch { return null; } })();
-const requestsFile = path.resolve(root, opt('--requests', runRequests ?? '../dataset/marketing_requests.csv'));
+const requestsFile = path.resolve(root, opt('--requests', runRequests ?? path.join(resolveDatasetDir(root), 'marketing_requests.csv')));
 const outFile = path.resolve(root, opt('--out', path.join(runDir, 'evaluation.md')));
 const judgeFile = opt('--judge', null);
 
@@ -165,7 +165,7 @@ function abArms(view, comparisonId, econ) {
 // ---------------- CLI ----------------
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!existsSync(path.join(runDir, 'cases'))) { console.error(`no traces in ${runDir}/cases`); process.exit(2); }
-  const ds = new Dataset(path.join(root, '../dataset'));
+  const ds = new Dataset(resolveDatasetDir(root));
   const summaryFile = path.join(runDir, 'summary.json');
   const ran = existsSync(summaryFile) ? new Set(JSON.parse(readFileSync(summaryFile, 'utf8')).cases?.map((c) => c.case_id) ?? []) : null;
   // Evaluate the cases the run was asked to do (all scored cases for a full run; a subset for dev runs).

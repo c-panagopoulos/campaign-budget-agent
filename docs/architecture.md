@@ -1,6 +1,6 @@
 # Architecture: campaign budget agent
 
-Status: **v0.2, accepted by the owner.** Decisions and their reasons: [decisions.md](decisions.md).
+Status: **v0.3, as built** (v0.2 was the design the owner accepted; v0.3 records what changed while building it). Decisions and their reasons: [decisions.md](decisions.md).
 
 ## 1. The problem in one paragraph
 
@@ -37,13 +37,13 @@ marketing_requests.csv row
 └────────┬─────────┘
          ▼
 ┌──────────────────┐   deterministic: per (ad, scope) spend, outcomes, CPO, secondary rate,
-│ Evidence engine  │   meets_limit, status (confirmed/pending/unavailable), effective caps,
+│ Evidence engine  │   meets_limit, status (confirmed/pending), effective caps,
 └────────┬─────────┘   pooled A/B arms, video segments, test-cost math. Every value has source IDs.
          ▼
-┌──────────────────┐   Claude Sonnet 5.5, manual tool loop (Messages API)
-│ Planner agent    │── tools: get_request, get_brief, list_scopes, get_performance,
-│                  │          get_ab_test, get_video_segments, inspect_creative,
-│                  │          get_peer_benchmarks, estimate_test → submit_plan (strict schema)
+┌──────────────────┐   Claude Haiku 5.5 (ADR-001), manual tool loop (Messages API)
+│ Planner agent    │── tools: get_brief, list_scopes, get_performance, get_delivery_reports,
+│                  │          list_ab_tests, get_ab_test, get_ad_creatives, get_video_segments,
+│                  │          get_peer_benchmarks, estimate_test, calculate → submit_plan (Zod schema)
 └────────┬─────────┘
          ▼
 ┌──────────────────┐   hard checks: schema, budget reconciles, eligible scopes only,
@@ -54,15 +54,15 @@ marketing_requests.csv row
          │  still failing → deterministic repair (drop violating rows → unallocated), flagged in trace
          ▼
 ┌──────────────────┐
-│ CSV writer       │── output.csv (exact header, compact JSON, UTF-8, LF)
-└──────────────────┘
-        + traces/<case_id>.jsonl  + usage ledger
+│ CSV writer       │── output.csv (exact header, compact JSON, UTF-8, LF). Decision metrics for every visible
+└──────────────────┘   pair in an eligible scope come from the engine; citations of the reports, caps and
+                       limits behind them are added by code.
+        + traces/<run_id>/cases/<case_id>.jsonl  + usage ledger
 ```
 
-Creative analysis (offline, cached): `media/*` → ffmpeg frames at known timestamps (and segment
-boundaries from `video_segment_metrics`) → Sonnet 5.5 vision → `cache/creatives/<file>.json`
-(scene list with timestamps, on-screen text, objects, people, CTA). `inspect_creative` serves this cache, plus
-a frame on demand for a specific timestamp.
+Creative analysis (offline, precomputed once, ADR-008): `media/*` → ffmpeg frames at 1 fps → Sonnet 5.5 vision →
+`creatives/<file>.json` (timeline with timestamps, on-screen text, people, products, CTA, carousel cards).
+`get_ad_creatives` serves these descriptions; `get_video_segments` serves the per-segment metrics.
 
 ## 4. Components and responsibilities
 
@@ -81,8 +81,8 @@ a frame on demand for a specific timestamp.
 
 - **Outcome count** = latest `outcome_reports` row for (delivery, `success_event`) with `reported_on ≤ as_of`.
   `count NULL` / `settles_on > as_of` → status `pending`, value `null`.
-- **Secondary rate** = numerator / denominator × 100 from the latest visible snapshot; pending → `meets_limit: null`;
-  denominator 0 → `unavailable`.
+- **Secondary rate** = numerator / denominator × 100 from the latest visible snapshot (rounded half-to-even, like the
+  samples); pending → `meets_limit: null`. The 270 sample metric rows use only `confirmed` and `pending`.
 - **CPO** = spend / outcomes; **net value** = outcomes × `outcome_value_usd` − spend (and incentive cost when it is
   given); **per-dollar** = net value / spend.
 - **Effective cap** for (ad, scope) = min(scope `max_spend_usd`, latest effective `ad_limits.max_spend_usd`);
@@ -90,6 +90,8 @@ a frame on demand for a specific timestamp.
 - **Funding rule**: fund only eligible (ad, scope) pairs whose secondary metric is confirmed and passes the limit,
   ranked by the objective; the budget is split across scopes up to their caps; the rest stays unallocated.
   The question may add constraints (minimum outcomes, specific market, "book X first"), which the agent applies.
+  Analyses the client asks to have reported (a stress test, a longer window, a converted count) go in the rationale;
+  they never veto a qualifying pair (found on the held-out samples, agent-v4).
 - **A/B**: use only comparisons with `reported_on ≤ as_of`; pool deliveries per arm when an arm spans several;
   credit a specific element only when `held_fixed` isolates it.
 - **Proposed test cost** = both arms + one-time fees; `available_for_test_usd` = budget − rollout allocations;
@@ -111,17 +113,20 @@ a frame on demand for a specific timestamp.
 2. **Full-run verdicts (500 scored).** From the traces, per case: **Evidence** (brief and all case scopes retrieved,
    no post-cutoff IDs), **Reasoning** (reported metrics = recomputed metrics, comparison claims consistent with arm
    results, test cost math), **Decision** (budget, eligibility, caps, secondary limit). The verdict is PASS / WARN / FAIL
-   with reasons → `evaluation/evaluation.md`.
+   with reasons → `evaluation/evaluation.md`. An LLM judge (Sonnet 5.5, a different and stronger model than the agent,
+   `evaluation/judge.js`) reads a hash-chosen sample of traces and lists claims the tool results do not support;
+   it can only turn PASS into WARN (ADR-009).
 3. **Usage report** from the ledger → `evaluation/usage_report.md`.
 
 ## 8. Reproducibility and cost
 
 - LLM responses are cached by request hash; a rerun with a warm cache reproduces `output.csv` byte for byte.
 - The first full run is nondeterministic (model sampling); this is documented in the README.
-- Estimated full run on Sonnet 5.5: tens of dollars. Prompt caching is used for the stable system prompt + tool definitions.
+- Measured: about $0.005 per request on Haiku 5.5 (about $0.06 on Sonnet 5.5 with the same dev accuracy). Prompt caching
+  covers the stable system prompt and tool definitions.
 - Concurrency: about 6–8 cases in parallel, with the SDK's built-in retries on 429.
 
 ## 9. Tech stack
 
 Node.js 24 (ESM) · `@anthropic-ai/sdk` · built-in `node:sqlite` (no native build) · `zod` (plan schema) ·
-`ffmpeg` (system) for frames · `node --test` for unit tests. Entry: `node code/main.js` → `output.csv`.
+`ffmpeg` (system, only to rebuild creative descriptions) · `node --test` for unit tests. Entry: `node code/main.js` → `output.csv`.

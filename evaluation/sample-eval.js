@@ -11,11 +11,11 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Dataset, readCsv, normaliseRequest } from '../src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from '../src/repo/index.js';
 import { casePairs } from '../src/evidence/index.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const D = path.join(root, '../dataset');
+const D = resolveDatasetDir(root);
 const args = process.argv.slice(2);
 const runCsv = args.find((a) => a.endsWith('.csv'));
 const split = args.includes('--split') ? args[args.indexOf('--split') + 1] : 'all';

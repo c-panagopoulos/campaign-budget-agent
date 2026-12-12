@@ -46,6 +46,17 @@ export function normaliseRequest(row) {
   };
 }
 
+/**
+ * Where the kickoff inputs live: --dataset <dir>, else DATASET_DIR, else ../dataset beside this code folder
+ * (the challenge checkout layout).
+ */
+export function resolveDatasetDir(codeRoot, argv = process.argv) {
+  const i = argv.indexOf('--dataset');
+  if (i !== -1 && argv[i + 1]) return path.resolve(argv[i + 1]);
+  if (process.env.DATASET_DIR) return path.resolve(process.env.DATASET_DIR);
+  return path.join(codeRoot, '../dataset');
+}
+
 export function readCsv(file) {
   return parse(readFileSync(file, 'utf8'), { columns: true, skip_empty_lines: true, bom: true });
 }

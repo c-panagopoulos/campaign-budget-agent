@@ -8,9 +8,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { AnthropicModel, ResponseCache, UsageLedger, MODELS } from '../src/llm/index.js';
 import { describeAsset } from '../src/creative/index.js';
 import { mapLimit } from '../src/util/concurrency.js';
+import { resolveDatasetDir } from '../src/repo/index.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const datasetDir = path.join(root, '../dataset');
+const datasetDir = resolveDatasetDir(root);
 const args = process.argv.slice(2);
 const opt = (name, dflt) => (args.includes(name) ? args[args.indexOf(name) + 1] : dflt);
 

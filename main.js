@@ -10,7 +10,7 @@ import path from 'node:path';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { Dataset, readCsv, normaliseRequest } from './src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from './src/repo/index.js';
 import { AnthropicModel, ResponseCache, UsageLedger, MODELS } from './src/llm/index.js';
 import { runAgent, Trace } from './src/agent/index.js';
 import { AGENT_PROMPT_VERSION } from './src/agent/prompts.js';
@@ -19,7 +19,7 @@ import { mapLimit } from './src/util/concurrency.js';
 import { failClosedPlan } from './src/verify/index.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const datasetDir = path.join(root, '../dataset');
+const datasetDir = resolveDatasetDir(root);
 const args = process.argv.slice(2);
 const opt = (name, dflt) => (args.includes(name) ? args[args.indexOf(name) + 1] : dflt);
 const samples = args.includes('--samples');

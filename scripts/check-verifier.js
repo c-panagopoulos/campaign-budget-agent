@@ -2,12 +2,12 @@
 // Usage: node scripts/check-verifier.js
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Dataset, readCsv, normaliseRequest } from '../src/repo/index.js';
+import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from '../src/repo/index.js';
 import { verifyPlan } from '../src/verify/index.js';
 import { toolDefinitions, buildTools } from '../src/agent/tools.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const D = path.join(root, '../dataset');
+const D = resolveDatasetDir(root);
 const ds = new Dataset(D);
 const reqs = new Map(readCsv(path.join(D, 'sample_marketing_requests.csv')).map((r) => [r.case_id, normaliseRequest(r)]));
 let failed = 0;
