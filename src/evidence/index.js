@@ -239,10 +239,17 @@ export function scopeSummary(view) {
     eligible: s.eligible === 1,
     max_spend_usd: s.max_spend_usd,
     ads_delivered: [...new Set(view.deliveries(s.scope_id).map((d) => d.ad_id))].sort(),
-    ad_limits_in_effect: view.adLimits(s.scope_id).map((l) => ({
-      limit_id: l.limit_id, ad_id: l.ad_id, max_spend_usd: l.max_spend_usd, remaining_capacity: l.remaining_capacity,
-      effective_on: l.effective_on, reason: l.reason,
-    })),
+    ad_limits_in_effect: (() => {
+      // Ordered by effective_on, reported_on (same order spendCap uses): the last one per ad is its current limit.
+      const all = view.adLimits(s.scope_id);
+      const currentId = new Map(all.map((l) => [l.ad_id, l.limit_id]));
+      return all.map((l) => ({
+        limit_id: l.limit_id, ad_id: l.ad_id, max_spend_usd: l.max_spend_usd, remaining_capacity: l.remaining_capacity,
+        effective_on: l.effective_on, reason: l.reason,
+        current: currentId.get(l.ad_id) === l.limit_id,
+        ...(currentId.get(l.ad_id) !== l.limit_id ? { superseded_by: currentId.get(l.ad_id) } : {}),
+      }));
+    })(),
     ad_limits_after_cutoff: view.futureAdLimits(s.scope_id),
   }));
 }

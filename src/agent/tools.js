@@ -67,7 +67,7 @@ export function buildTools(view, ctx) {
     },
     {
       name: 'list_scopes',
-      description: 'Lists every scope (market + audience + placement) of this request: eligibility, scope spend cap, ads that have delivered there, ad-specific limits in effect at the cutoff, and limits that only take effect after the cutoff (not usable today). Use scope_id values from here in every other tool.',
+      description: 'Lists every scope (market + audience + placement) of this request: eligibility, scope spend cap, ads that have delivered there, ad-specific limits in effect at the cutoff (current: true marks the latest limit of each ad, which governs; older ones carry superseded_by), and limits that only take effect after the cutoff (not usable today). Use scope_id values from here in every other tool.',
       schema: z.object({}),
       run: () => {
         const s = scopeSummary(view);
