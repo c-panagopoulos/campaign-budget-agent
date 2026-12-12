@@ -161,10 +161,12 @@ and stronger model than the agent) reads a sample of traces chosen by hash. It l
 findings and recommendations that the tool results do not support; it can only turn a PASS into a WARN (ADR-009).
 
 Development used a separate field-level scorer against the 37 sample plans (`evaluation/sample-eval.js`):
-27 development cases and 10 held out by hash. Final sample results (agent-v5, Haiku 5.5): exact allocations
-27/27 dev and 10/10 held-out, unallocated amount 37/37, `meets_limit` agreement 37/37, decision-metric recall 1.00.
-The held-out set found one failure mode (the agent withheld money because of an analysis the client only asked
-to have reported). The fix is a general rule, but after that fix the held-out set is no longer an unseen measure.
+27 development cases and 10 held out by hash. Final sample results (agent-v8, Haiku 5.5): exact allocations
+27/27 dev and 10/10 held-out, unallocated amount 37/37, `meets_limit` agreement 37/37, decision-metric recall 1.00,
+and creative references that name a timestamp window or a verbatim sentence are identical to gold in 4 of 4 cases
+(agent-v7: 2 of 4). The held-out set found failure modes twice: in agent-v4 the agent withheld money because of an
+analysis the client only asked to have reported, and in agent-v7 a prompt wording broke the cross-scope funding
+order. Each fix is a general rule, but after these fixes the held-out set is no longer an unseen measure.
 Runs and scores are in `evaluation/runs/`.
 
 ## Models, cost and nondeterminism
@@ -184,17 +186,34 @@ inside the hard rules whatever the model writes, so a fresh run can vary only wi
 API response is cached on disk by a hash of the request (`cache/llm/`, not shipped). With that cache, a rerun replays
 the same responses and reproduces the same `output.csv` at no cost; without it, a rerun calls the API.
 
-The submitted `output.csv` comes from run `full-v5-haiku` (agent-v5, with the ADR-016 safety layers) at commit
-`497264e`. The live run made 2,095 model calls. A final replay from the response cache ($0) applied the last writer
-change, which only affects how redacted text looks.
+The submitted `output.csv` comes from run `full-v8e-haiku` (agent-v8) at commit `7c2394d`. The first live pass
+(`full-v8-haiku`, $2.84) was followed by four short reruns. Each rerun replayed the cache and called the API only
+for the cases a harness fix changed:
+- a retry for a turn cut off at the length limit;
+- a clearer verifier message about A/B arm IDs;
+- a decision-facts status for net_value requests whose value per outcome is only in the request;
+- a rewording of that status, because our own injection scanner had flagged it.
 
-**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): 497 plans accepted by the verifier and 3
-repaired; output contract checks pass; 439 PASS / 61 WARN / 0 FAIL. In all 3 repaired cases the model kept leaking its
-own tool-call syntax into `what_would_change_the_plan`, and only the text was redacted: their allocations are
-unchanged. Most WARNs are soft flags: LLM-judge findings on the 40 sampled cases, qualifying room left unallocated
-because of a rule in the request, or a rationale figure that cannot be re-derived from the text. The judge found no plan following
-injected text. The previous run (agent-v4) scored 416 PASS / 84 WARN; under the new output checks, 6 of its rows would
-have failed for leaked markup.
+Together these reruns cost $0.56.
+
+**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): all 500 plans were accepted by the
+verifier, with no repairs, and the output contract checks pass. Verdicts: 436 PASS / 64 WARN / 0 FAIL. Most WARNs
+are soft flags:
+- LLM-judge findings on the 40 sampled cases (20 supported, 20 with issues; the judge found no plan following
+  injected text);
+- qualifying room left unallocated because of a rule in the request;
+- a rationale figure that cannot be re-derived from the text.
+
+Compared with the previous submission (agent-v5), 7 allocations changed. We checked each against the data:
+- 4 are corrections: the crop that removes the wrong address (case_638), two client-stated shared caps the v5 plans
+  ignored (case_221, case_416), and a superseded provisional limit (case_205);
+- 2 look like new errors: case_293 accepts a combined uninstall projection instead of the per-booking limit, and
+  case_536 overlooks a placement clearance rule;
+- 1 is ambiguous (case_86).
+
+On the same 40 judge-sampled cases the judge was harsher on agent-v8 (20 supported, against 25 for agent-v5). Many
+of its v8 findings retract themselves ("…so this is consistent"). One error type is new: an off-by-one between
+"headroom" and the failing count.
 
 ## Layout
 
