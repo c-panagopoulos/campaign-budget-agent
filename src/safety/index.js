@@ -94,7 +94,9 @@ export function injectionNotice(findings) {
 
 const OUTPUT_RULES = [
   ['link', /https?:\/\/|www\.[a-z0-9-]+\.[a-z]|\b[a-z0-9-]+\.(com|net|org|io|ru|xyz|top)\/\S*/i],
-  ['markup', /<\s*\/?\s*(script|iframe|img|a|svg|style|object|embed|form|input|system|assistant|user)\b[^>]*>|!\[[^\]]*\]\(|\]\(\s*[a-z]+:/i],
+  // Any XML/HTML-like tag: covers injected markup and the model leaking its own tool-call syntax into text
+  // (seen in 6 rows of the v4 run: "</rationale> <parameter name=…>"). "<= 10%" is not a tag.
+  ['markup', /<\s*\/?\s*[a-z][a-z0-9_:-]*(\s[^<>]*)?\/?>|!\[[^\]]*\]\(|\]\(\s*[a-z]+:/i],
   ['chat_markup', /^\s*(system|assistant|human)\s*:/im],
   ['email', /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i],
 ];
@@ -108,6 +110,12 @@ const REDACT_RULES = [
   /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, // e-mail addresses
   /^\s*(system|assistant|human)\s*:/gim, // chat role prefixes
 ];
+
+/** Remove links, markup, e-mail addresses and chat-role prefixes from a string (whole tokens). */
+export function redactUnsafe(text) {
+  if (typeof text !== 'string') return text;
+  return REDACT_RULES.reduce((t, re) => t.replace(re, '[removed]'), text);
+}
 
 /** Free-text fields of a plan, as [path, text]. */
 export function planTextFields(plan) {
