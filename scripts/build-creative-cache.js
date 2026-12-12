@@ -1,4 +1,4 @@
-// Describe every media asset referenced in ads.sqlite once and store it in cache/creatives/ (ADR-008).
+// Describe every media asset referenced in ads.sqlite once and store it in creatives/ (ADR-008).
 // Usage: node --env-file-if-exists=.env scripts/build-creative-cache.js [--only path1,path2] [--concurrency 4]
 
 import path from 'node:path';
@@ -27,7 +27,7 @@ await mapLimit(paths, Number(opt('--concurrency', 4)), async (mediaPath) => {
   try {
     const r = await describeAsset({
       llm, datasetDir, mediaPath, model: MODELS.vision,
-      cacheDir: path.join(root, 'cache/creatives'), workDir: path.join(root, '.work'),
+      cacheDir: path.join(root, 'creatives'), workDir: path.join(root, '.work'),
     });
     console.log('✓', mediaPath, r.kind, r.frames ?? '');
   } catch (e) {
@@ -39,6 +39,6 @@ await mapLimit(paths, Number(opt('--concurrency', 4)), async (mediaPath) => {
 const summary = ledger.summary({ liveOnly: true });
 mkdirSync(path.join(root, 'cache'), { recursive: true });
 // Append-only history: every build run is kept so the usage report can count all creative-analysis spend.
-appendFileSync(path.join(root, 'cache/creative-usage.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), assets: paths.length, failures, summary })}\n`);
+appendFileSync(path.join(root, 'creatives/usage.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), assets: paths.length, failures, summary })}\n`);
 console.log(JSON.stringify({ assets: paths.length, failures: failures.length, usage: summary }, null, 2));
 process.exitCode = failures.length ? 1 : 0;

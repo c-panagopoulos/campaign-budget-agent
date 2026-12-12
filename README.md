@@ -141,6 +141,15 @@ inside the hard rules whatever the model writes, so a fresh run can vary only wi
 API response is cached on disk by a hash of the request (`cache/llm/`, not shipped). With that cache, a rerun replays
 the same responses and reproduces the same `output.csv` at no cost; without it, a rerun calls the API.
 
+The submitted `output.csv` comes from run `full-v4-haiku` at commit `a5caec7` (agent-v4). Later commits changed only
+documentation, evaluation tooling, the dataset-path option and the location of `creatives/`; the agent, tools,
+prompts, verifier and CSV writer are unchanged.
+
+**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): 500/500 plans accepted by the verifier (no
+repair or fail-closed case), output contract checks pass, 416 PASS / 84 WARN / 0 FAIL. Most WARNs are soft
+flags: rationale figures that a tool did not print, qualifying room left unallocated because of a rule in the
+request, or LLM-judge findings on the 40 sampled cases.
+
 ## Layout
 
 ```text

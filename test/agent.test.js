@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const DATASET = path.join(here, '../../dataset');
 const ds = new Dataset(DATASET);
 const req = readCsv(path.join(DATASET, 'sample_marketing_requests.csv')).map(normaliseRequest).find((r) => r.case_id === 'case_01');
-const ctx = { creativeCacheDir: path.join(here, '../cache/creatives') };
+const ctx = { creativeCacheDir: path.join(here, '../creatives') };
 
 const basePlan = (allocations) => ({
   allocations,

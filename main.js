@@ -40,7 +40,7 @@ mkdirSync(path.join(runDir, 'cases'), { recursive: true });
 const ds = new Dataset(datasetDir);
 const ledger = new UsageLedger();
 const llm = new AnthropicModel({ ledger, cache: new ResponseCache(path.join(root, 'cache/llm')) });
-const ctx = { creativeCacheDir: path.join(root, 'cache/creatives') };
+const ctx = { creativeCacheDir: path.join(root, 'creatives') };
 
 console.log(`run ${runId}: ${requests.length} requests, model ${model}, effort ${effort}, git ${gitSha}`);
 const started = Date.now();

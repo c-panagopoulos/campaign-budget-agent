@@ -25,7 +25,7 @@ for (const g of readCsv(path.join(D, 'sample_output.csv'))) {
   if (v.errors.length) { failed += 1; console.log('✗', g.case_id, v.errors); }
   else if (v.underAllocation) console.log('~', g.case_id, 'gold leaves', v.underAllocation.left, 'with room:', v.underAllocation.room.join('; '));
 }
-const defs = toolDefinitions(buildTools(ds.view([...reqs.values()][0]), { creativeCacheDir: path.join(root, 'cache/creatives') }).tools);
+const defs = toolDefinitions(buildTools(ds.view([...reqs.values()][0]), { creativeCacheDir: path.join(root, 'creatives') }).tools);
 console.log(`tools: ${defs.length}, submit_plan schema bytes: ${JSON.stringify(defs.at(-1).input_schema).length}`);
 console.log(failed ? `${failed} gold plans rejected` : 'all gold plans pass the verifier');
 process.exitCode = failed ? 1 : 0;
