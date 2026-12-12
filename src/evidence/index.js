@@ -354,3 +354,35 @@ export function estimateTest({ budgetUsd, rolloutUsd, perArmUsd, arms = 2, oneTi
   }
   return out;
 }
+
+/**
+ * Every source ID the case may cite at its cutoff: the request, campaign, scopes, deliveries (case + peer),
+ * visible reports, limits in effect, completed comparisons and their arms, segments, and the campaign's ads.
+ */
+export function visibleSourceIds(view) {
+  const ids = new Set([view.request.case_id, view.request.campaign_id]);
+  const addDelivery = (d) => {
+    ids.add(d.delivery_id);
+    for (const r of view.outcomeReports(d.delivery_id)) ids.add(r.report_id);
+    for (const r of view.secondaryReports(d.delivery_id)) ids.add(r.report_id);
+    for (const s of view.videoSegments(d.delivery_id)) ids.add(s.segment_report_id);
+  };
+  for (const s of view.scopes()) {
+    ids.add(s.scope_id);
+    for (const d of view.deliveries(s.scope_id)) addDelivery(d);
+    for (const l of view.adLimits(s.scope_id)) ids.add(l.limit_id);
+  }
+  for (const a of view.ads()) {
+    ids.add(a.ad_id);
+    for (const d of view.deliveriesOfAd(a.ad_id)) {
+      addDelivery(d);
+      const sc = view.scopeOfDelivery(d);
+      if (sc) ids.add(sc.scope_id);
+    }
+  }
+  for (const c of view.abComparisons()) {
+    ids.add(c.comparison_id);
+    for (const r of c.rows) ids.add(r.arm_id);
+  }
+  return ids;
+}
