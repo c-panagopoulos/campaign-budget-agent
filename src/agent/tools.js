@@ -6,6 +6,8 @@ import {
   casePairs, scopeSummary, abComparison, videoSegments, peerBenchmarks, estimateTest, describeScope,
 } from '../evidence/index.js';
 import { readCreative } from '../creative/index.js';
+import { readLayouts } from '../creative/layout.js';
+import path from 'node:path';
 import { calculate } from '../util/calc.js';
 import { Plan } from './schema.js';
 
@@ -147,7 +149,7 @@ export function buildTools(view, ctx) {
     },
     {
       name: 'get_ad_creatives',
-      description: 'Ad copy, CTA label, source (campaign or peer) and the analysed creative: for videos a second-by-second timeline with verbatim on-screen text and when the product/CTA first appears; for images the visible text and notable details (place names, prices, language). Use this before recommending or funding a creative when a creative detail could matter.',
+      description: 'Ad copy, CTA label, source (campaign or peer) and the analysed creative: for videos a second-by-second timeline with verbatim on-screen text and when the product/CTA first appears; for images the visible text and notable details (place names, prices, language), plus a layout giving where each text block and key element sits (top/bottom in percent of the image height from the top, left/right in percent of the width; one layout per carousel card). Use the layout for crop, safe-area or placement questions (e.g. what remains if only the top 76% is shown). Use this before recommending or funding a creative when a creative detail could matter.',
       schema: z.object({ ad_ids: z.array(z.string()).min(1).max(12) }),
       run: ({ ad_ids }) => ({
         ads: ad_ids.map((adId) => {
@@ -155,10 +157,16 @@ export function buildTools(view, ctx) {
           if (!ad) return { ad_id: adId, error: 'not an ad of this campaign' };
           note(adId);
           const c = readCreative(ctx.creativeCacheDir, ad.media_path);
+          const layouts = readLayouts(path.join(ctx.creativeCacheDir, 'layout'), ad.media_path);
+          const layout = layouts?.map((l, i) => (l ? {
+            ...(layouts.length > 1 ? { card: i + 1 } : {}), width_px: l.width_px, height_px: l.height_px, note: l.note,
+            text_blocks: l.text_blocks, elements: l.elements,
+          } : null));
           return {
             ad_id: ad.ad_id, ad_source: ad.ad_source, brand: ad.brand, ad_copy: ad.ad_copy, cta: ad.cta,
             media_path: ad.media_path || null,
             creative: c ? { kind: c.kind, duration_s: c.duration_s ?? null, ...c.description } : (ad.media_path ? { error: 'creative not analysed' } : { kind: 'text_only' }),
+            ...(layout ? { layout: layout.length === 1 ? layout[0] : layout } : {}),
           };
         }),
       }),
