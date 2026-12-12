@@ -43,7 +43,8 @@ marketing_requests.csv row
 ┌──────────────────┐   Claude Haiku 5.5 (ADR-001), manual tool loop (Messages API)
 │ Planner agent    │── tools: get_brief, list_scopes, get_performance, get_delivery_reports,
 │                  │          list_ab_tests, get_ab_test, get_ad_creatives, get_video_segments,
-│                  │          get_peer_benchmarks, estimate_test, calculate → submit_plan (Zod schema)
+│                  │          get_peer_benchmarks, get_decision_facts (ADR-018), estimate_test,
+│                  │          calculate → submit_plan (Zod schema)
 └────────┬─────────┘
          ▼
 ┌──────────────────┐   hard checks: schema, budget reconciles, eligible scopes only,
@@ -62,7 +63,9 @@ marketing_requests.csv row
 
 Creative analysis (offline, precomputed once, ADR-008): `media/*` → ffmpeg frames at 1 fps → Sonnet 5.5 vision →
 `creatives/<file>.json` (timeline with timestamps, on-screen text, people, products, CTA, carousel cards).
-`get_ad_creatives` serves these descriptions; `get_video_segments` serves the per-segment metrics.
+Images and carousel cards also get measured text and element positions (% of height/width) from a second Sonnet
+pass over the image plus a 10% ruler-grid copy → `creatives/layout/<asset>.json` (ADR-017).
+`get_ad_creatives` serves descriptions and layout; `get_video_segments` serves the per-segment metrics.
 
 ## 4. Components and responsibilities
 

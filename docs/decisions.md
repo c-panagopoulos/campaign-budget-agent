@@ -147,3 +147,49 @@ was exposed to it.
 carries the weight. Text-level steering inside the valid set (e.g. a misleading but plain rationale) is caught only by
 the LLM judge, which samples. We did not measure an undefended baseline. The creative descriptions were generated
 with prompt v1.1, before the vision hardening; the scan above found no instruction-like text in them.
+
+## ADR-017 · Measured text positions for image creatives — Accepted
+**Context:** the #4 review of under-allocated cases found one wrong plan (case_638). The client approved only the
+top 76% of an image. The agent had a prose description of the image and guessed that the address line would stay
+visible. A manual check shows it at about 81–86% of the height, so the crop removes it. Prose descriptions do not
+carry positions reliably, and the model should not estimate geometry from words.
+**Decision:** a one-time offline pass (`scripts/build-creative-layout.js`, Sonnet 5.5 vision, effort low, structured
+output) measures every image and carousel card. It returns the text blocks and key elements with top/bottom/left/right
+positions as whole percentages of the image. The model gets the plain image plus a copy with a 10% ruler grid
+(ffmpeg), so it reads positions against marks instead of estimating them. Results are stored in
+`creatives/layout/<asset>.json` and returned by `get_ad_creatives` as `layout`. The prompt rule (agent-v6) is: a block
+with bottom_pct ≤ X survives a top-X% crop, a block with top_pct ≥ X is cut, and within about 3 points it is uncertain.
+Videos are out of scope: their timeline already carries the timing that video questions need.
+**Alternatives:** (a) ask for positions in the original description prompt. We would have had to rebuild all
+descriptions and re-check them against the earlier ones. The separate pass leaves the existing descriptions
+untouched. (b) OCR with bounding boxes: one more native dependency, and it misses graphic elements (logo, product).
+**Result:** 60 images, 0 failures, $0.47 once. Amul (case_638) measured 81–87%, matching the manual check. The Ford
+image was checked visually. With agent-v6, case_638 funds the ad, citing the crop, and case_639 correctly stays 0.
+
+## ADR-018 · Deterministic decision facts for the explanation — Accepted
+**Context:** the full-v5 judge found 35 issues in 40 sampled plans. None changed an allocation; they were reasoning
+errors in the rationale and in what_would_change_the_plan:
+- invented "pending reports" when nothing was pending;
+- the wrong direction for a ceiling ("falls below the 5% limit");
+- one cap claimed shared across scopes;
+- "only difference" claims for A/B tests that differed in several ways;
+- like-for-like claims across scopes.
+Each of these is a fact that code already knows.
+**Decision:** a tool `get_decision_facts` (no model input except unit values for net_value) returns:
+- per pair: funding status with its reason (qualifies, fails the limit with value vs limit, pending secondary or
+  primary, ineligible scope, peer ad), the effective cap, and headroom (counted events before a breach at the same
+  denominator);
+- the ranking inside each eligible scope, and the default funding order across scopes (for net_value, also the
+  per-dollar order);
+- the complete list of pending reports with settle dates against the decision deadline, or an explicit "none";
+- the limit rule in words, and how caps combine.
+The prompt (agent-v7) requires calling it before the explanation and staying consistent with it. The funding order
+is presented as a default "unless the request sets another order", so the question still rules (ADR-011).
+**Lesson from the regression:** the first wording ("compare across scopes only as context") made the model abandon
+the cross-scope funding order (case_10). The first funding_order ranked net_value by total value, while the question
+asked per dollar (case_12). Both were caught by the 37-sample regression before any full run.
+**Result:** samples-v7c dev 26/27 and holdout 10/10 exact. The one miss (case_33) was nondeterministic: 3 of 3
+uncached reruns were exact. Evaluator: 34 PASS / 3 WARN / 0 FAIL. We re-ran the 12 judge-flagged full-v5 cases
+with v7 ($0.07) and judged them again. 3 are now fully supported, and the targeted errors (invented pending reports,
+limit direction) are gone. Most remaining flags are judge nitpicks or judge errors. For example, case_264's request
+does state a shared cap.

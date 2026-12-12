@@ -50,7 +50,7 @@ Checks that need no API key: `npm test` (unit tests with a scripted fake model),
 
 ```text
 request row ─► repository (as_of cutoff, single choke point) ─► evidence engine (all numbers, deterministic)
-           ─► agent: Claude Haiku 5.5 with 12 tools, manual Messages API loop ─► submit_plan
+           ─► agent: Claude Haiku 5.5 with 13 tools, manual Messages API loop ─► submit_plan
            ─► verifier: block → 2 repair rounds → deterministic repair → fail closed ─► CSV writer ─► output.csv
 ```
 
@@ -97,6 +97,23 @@ The result, a timeline with timestamps, on-screen text, people, products and the
 (ADR-008; rebuild with `node scripts/build-creative-cache.js`). The agent combines these descriptions with
 `get_video_segments` (per-segment metrics), so a recommendation can say, for example, "move the product shot from
 0:06–0:09 to the opening" and cite the segment report.
+Images and carousel cards have a second record with measured positions of each text block and key element, as
+percentages of the image (ADR-017; `node scripts/build-creative-layout.js`). The model reads them against a 10% ruler
+grid drawn on a copy of the image. The agent uses these positions for crop and safe-area questions: "the address
+line sits at 81–87% of the height, so an approved top-76% crop removes it".
+
+### Explanations from facts, not recall (ADR-018)
+
+Before writing the rationale and what_would_change_the_plan, the agent calls `get_decision_facts`. This deterministic
+summary gives:
+- why each pair can or cannot be funded today;
+- the default funding order;
+- the complete list of reports still pending (or "none");
+- the direction of the limit in words;
+- how the caps combine;
+- how many more bad events each funded pair can absorb before it breaks the limit.
+
+The judge had found exactly these as reasoning errors in the v5 explanations.
 
 ## Security: prompt injection and output safety (ADR-016)
 
@@ -188,11 +205,11 @@ src/evidence/           deterministic metrics, caps, A/B pooling, test cost
 src/agent/              tool loop, tools (Zod), prompts, plan schema
 src/verify/             verifier, repair, fail-closed plan
 src/output/             plan → CSV row (engine metrics, generated citations)
-src/creative/           vision descriptions of media assets
+src/creative/           vision descriptions and measured image layout of media assets (ADR-008, ADR-017)
 src/llm/                Anthropic client, response cache, usage ledger and prices
 src/safety/             sanitize, injection detection, output rules, secret redaction (ADR-016)
 evaluation/             main.js (verdicts), judge.js, sample-eval.js, usage-report.js, redteam.js, reports, runs
-creatives/              precomputed creative descriptions (+ usage.jsonl)
+creatives/              precomputed creative descriptions, layout/ positions (+ usage.jsonl)
 traces/<run_id>/        scored traces of the submitted run
 scripts/, test/         data checks and unit tests
 ```
