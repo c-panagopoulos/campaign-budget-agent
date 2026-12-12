@@ -193,3 +193,21 @@ uncached reruns were exact. Evaluator: 34 PASS / 3 WARN / 0 FAIL. We re-ran the 
 with v7 ($0.07) and judged them again. 3 are now fully supported, and the targeted errors (invented pending reports,
 limit direction) are gone. Most remaining flags are judge nitpicks or judge errors. For example, case_264's request
 does state a shared cap.
+
+## ADR-019 · Creative references and isolation claims: prompt rules at the point of use, no new code check — Accepted
+**Context:** sample references matched gold in only 2 of the 4 cases with a specific reference (a timestamp window or
+a verbatim sentence). In case_01 the agent wrote the window it would replace instead of the window where the moved
+scene plays now. In case_637 it gave the copy idea to an ad that fails the limit, with no reference. The judge also
+flagged claims that an A/B test isolated one element when the arms differed in several.
+**Decision:** fix it in the prompt, not with a verifier rule. The owner noted that the challenge penalises purely
+deterministic logic (ADR-003). Whether a reference is "the right scene" is a judgement the model should make.
+- The rule now sits where the model applies it: the `reference` field description in the submit_plan schema
+  (agent-v8), with a worked example.
+- A copy or message test targets the booked ad, and its reference is that ad's current sentence, quoted verbatim.
+- An isolation claim is allowed only when held_fixed covers everything else, and a test's control must be an arm
+  that can run under the rules.
+- A general fill-order rule: fill each pair to its cap before the next one gets anything. case_10 had been flaky
+  (about 1 run in 2) because the model left the spare room with the best pair.
+**Result:** samples-v8c dev 27/27 and holdout 10/10 exact, 36 PASS / 1 WARN / 0 FAIL. Specific references match
+gold 4/4. The one remaining mismatch is an image detail written in different words. Uncached repeats: case_01,
+case_10, case_12 and case_33 were exact 3/3, and the creative cases kept their references 2/2.
