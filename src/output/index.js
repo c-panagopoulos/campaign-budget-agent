@@ -3,6 +3,7 @@
 import { stringify } from 'csv-stringify/sync';
 import { casePairs, round2 } from '../evidence/index.js';
 import { econFromPlan } from '../verify/index.js';
+import { sanitizeText, sanitizeDeep, redactSecrets, escapeFormula } from '../safety/index.js';
 
 export const HEADER = ['case_id', 'allocations_json', 'unallocated_budget_usd', 'decision_metrics_json',
   'creative_recommendations_json', 'comparisons_json', 'evidence_refs_json', 'rationale'];
@@ -86,7 +87,7 @@ export function planToRow(view, plan) {
   const rationale = [plan.rationale.trim(), plan.what_would_change_the_plan ? `What would change the plan: ${plan.what_would_change_the_plan.trim()}` : '']
     .filter(Boolean).join(' ').replace(/\s+/g, ' ');
 
-  return {
+  return finalizeRow({
     case_id: req.case_id,
     allocations_json: JSON.stringify(allocations),
     unallocated_budget_usd: num(round2(req.budget_usd - total)),
@@ -95,7 +96,25 @@ export function planToRow(view, plan) {
     comparisons_json: JSON.stringify(comparisons),
     evidence_refs_json: JSON.stringify(evidence),
     rationale,
-  };
+  });
+}
+
+/**
+ * Last safety pass on a finished row (ADR-016). Generated text can also carry data from the records (e.g. an
+ * ad-limit reason in a citation), so every cell is cleaned: hidden characters removed, credential-shaped strings
+ * redacted, and text cells that a spreadsheet would run as a formula escaped. JSON cells stay valid JSON.
+ */
+export function finalizeRow(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (typeof v !== 'string') { out[k] = v; continue; }
+    if (k.endsWith('_json')) {
+      out[k] = JSON.stringify(sanitizeDeep(JSON.parse(v)).value, (_, x) => (typeof x === 'string' ? redactSecrets(x) : x));
+    } else {
+      out[k] = escapeFormula(redactSecrets(sanitizeText(v).text));
+    }
+  }
+  return out;
 }
 
 export function rowsToCsv(rows) {

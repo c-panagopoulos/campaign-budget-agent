@@ -5,9 +5,11 @@
 // min(scope cap, ad limit), and have a confirmed secondary metric that meets the limit.
 
 import { casePairs, round2, visibleSourceIds } from '../evidence/index.js';
+import { planTextErrors, redactPlanText } from '../safety/index.js';
 
 const EPS = 0.005;
 const key = (ad, scope) => `${ad}|${scope}`;
+
 
 export function econFromPlan(plan) {
   const econ = {};
@@ -116,6 +118,8 @@ export function verifyPlan(view, plan) {
     }
     if (room.length) underAllocation = { left, room };
   }
+  // Output safety (ADR-016): plan text must not carry links, markup, hidden characters, secrets or prompt text.
+  errors.push(...planTextErrors(plan));
   if (!plan.evidence_refs.some((r) => r.source_id === req.case_id)) warnings.push(`cite ${req.case_id} for the budget and limit`);
 
   return { errors, warnings, underAllocation, pairs };
@@ -195,7 +199,9 @@ export function repairPlan(view, plan) {
       if (typeof c.estimated_cost_usd === 'number' && typeof c.available_for_test_usd === 'number') c.fits_budget = c.estimated_cost_usd <= c.available_for_test_usd + EPS;
     }
   }
-  return { plan: p, repairs };
+  const red = redactPlanText(p);
+  repairs.push(...red.repairs);
+  return { plan: red.plan, repairs };
 }
 
 /** A fail-closed plan when the agent could not produce one (provider error, limits reached). */
