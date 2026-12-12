@@ -98,3 +98,18 @@ test('calculate: exact arithmetic, functions, and rejects anything else', () => 
   assert.throws(() => calculate('process.exit()'));
   assert.throws(() => calculate('1/0'));
 });
+
+test('agent loop: a turn cut off at max_tokens is retried once with a brevity note, then fails closed', async () => {
+  const cut = { stop_reason: 'max_tokens', usage: { input_tokens: 10, output_tokens: 16000 }, content: [{ type: 'text', text: 'loop…' }] };
+  const good = basePlan([{ ad_variant_id: 'ad_12', scope_id: 'scope_110', allocation_usd: 55 }, { ad_variant_id: 'ad_13', scope_id: 'scope_29', allocation_usd: 110 }]);
+  const model = new ScriptedModel([fake.toolUse([['get_brief', {}]]), cut, fake.toolUse([['submit_plan', good]])]);
+  const r = await runAgent({ view: ds.view(req), llm: model, model: 'm', ctx, trace: new Trace('t', 'case_01') });
+  assert.equal(r.status, 'accepted');
+  const retryMsgs = model.requests[2].messages;
+  assert.equal(retryMsgs.length, model.requests[1].messages.length); // cut-off reply not appended
+  assert.match(JSON.stringify(retryMsgs.at(-1).content), /cut off at the length limit/);
+
+  const twice = new ScriptedModel([cut, cut]);
+  const r2 = await runAgent({ view: ds.view(req), llm: twice, model: 'm', ctx, trace: new Trace('t', 'case_01') });
+  assert.equal(r2.status, 'failed_closed:max_tokens');
+});

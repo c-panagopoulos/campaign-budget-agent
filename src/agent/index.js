@@ -60,6 +60,7 @@ export async function runAgent({ view, llm, model, effort = 'medium', ctx, trace
   const verifierLog = [];
   let steps = 0; let toolCalls = 0; let repairRounds = 0; let underChecked = false;
   let lastPlan = null;
+  let lengthRetried = false;
 
   trace.add('start', { model, effort, prompt_version: AGENT_PROMPT_VERSION, request: req });
 
@@ -95,6 +96,16 @@ export async function runAgent({ view, llm, model, effort = 'medium', ctx, trace
     });
 
     if (response.stop_reason === 'refusal') return finish(failClosedPlan(view, 'model refusal'), 'failed_closed:refusal');
+    if (response.stop_reason === 'max_tokens' && !lengthRetried) {
+      // A runaway turn (rare: the model loops until the length limit). Drop the cut-off reply and retry the step
+      // once with a note asking for brevity; the changed request is a new call, not a cache replay.
+      lengthRetried = true;
+      trace.add('length_retry', { step: steps });
+      const last = messages[messages.length - 1];
+      const note = { type: 'text', text: 'Harness note: your previous reply was cut off at the length limit and discarded. Keep your reasoning short and call the next tool (or submit_plan) now.' };
+      last.content = typeof last.content === 'string' ? [{ type: 'text', text: last.content }, note] : [...last.content, note];
+      continue;
+    }
     if (response.stop_reason === 'max_tokens') {
       return finish(lastPlan ? repairPlan(view, lastPlan).plan : failClosedPlan(view, 'response too long'), 'failed_closed:max_tokens');
     }
