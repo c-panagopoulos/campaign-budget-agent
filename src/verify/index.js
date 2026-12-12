@@ -87,7 +87,7 @@ export function verifyPlan(view, plan) {
       else {
         const arms = completed.get(c.comparison_id);
         const unknown = c.arms.filter((a) => !arms.has(a));
-        if (unknown.length) errors.push(`comparisons: ${c.comparison_id} has arms ${[...arms].join(', ')}, not ${unknown.join(', ')}`);
+        if (unknown.length) errors.push(`comparisons: ${c.comparison_id}.arms must hold only the bare arm IDs ${JSON.stringify([...arms])} (no ad names or labels; describe the arms in finding). Not valid: ${JSON.stringify(unknown)}`);
       }
       if (!c.finding) errors.push(`comparisons: analyzed ${c.comparison_id} needs a finding`);
     } else {
