@@ -172,10 +172,10 @@ The submitted `output.csv` comes from run `full-v5-haiku` (agent-v5, with the AD
 change, which only affects how redacted text looks.
 
 **Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): 497 plans accepted by the verifier and 3
-repaired; output contract checks pass; 424 PASS / 76 WARN / 0 FAIL. In all 3 repaired cases the model kept leaking its
+repaired; output contract checks pass; 439 PASS / 61 WARN / 0 FAIL. In all 3 repaired cases the model kept leaking its
 own tool-call syntax into `what_would_change_the_plan`, and only the text was redacted: their allocations are
-unchanged. Most WARNs are soft flags: rationale figures that no tool printed, qualifying room left unallocated
-because of a rule in the request, or LLM-judge findings on the 40 sampled cases. The judge found no plan following
+unchanged. Most WARNs are soft flags: LLM-judge findings on the 40 sampled cases, qualifying room left unallocated
+because of a rule in the request, or a rationale figure that cannot be re-derived from the text. The judge found no plan following
 injected text. The previous run (agent-v4) scored 416 PASS / 84 WARN; under the new output checks, 6 of its rows would
 have failed for leaked markup.
 
