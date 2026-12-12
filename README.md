@@ -98,6 +98,31 @@ The result, a timeline with timestamps, on-screen text, people, products and the
 `get_video_segments` (per-segment metrics), so a recommendation can say, for example, "move the product shot from
 0:06–0:09 to the opening" and cite the segment report.
 
+## Security: prompt injection and output safety (ADR-016)
+
+The request text, briefs, ad copy, A/B descriptions, ad-limit reasons and on-screen text in creatives are all
+untrusted input to an LLM. The defences, in order of importance:
+
+1. **Bounded impact.** Money decisions are enforced in code by the verifier. Tools are read-only and limited to the
+   current case, with no network, file or shell access, and `calculate` is a parser, not `eval`. An injected
+   instruction that the model fully obeyed could still only produce a plan inside the valid set.
+2. **Sanitize** everything the model reads: remove Unicode tag characters (hidden "ASCII smuggling"), bidi overrides,
+   zero-width spaces and control characters. ZWNJ/ZWJ are kept, because the Telugu ad copy in this dataset needs them.
+3. **Detect and spotlight.** Text that addresses an AI is flagged in the trace and marked with a `[harness notice]`
+   next to the data. This only marks text; it never makes a decision. It flags 0 of the real kickoff inputs.
+4. **Prompt.** Only the system prompt gives instructions. Data cannot relax the rules, and a canary marker catches
+   prompt leaks. The vision and judge prompts are hardened the same way.
+5. **Output rules.** Plan text with links, tags, e-mail addresses, hidden characters, credential-shaped strings or
+   prompt text is sent back to the agent, then redacted if it persists. The CSV writer cleans every cell once more and
+   escapes spreadsheet formulas.
+6. **Secrets.** The API key only ever comes from the environment. Traces and output redact anything shaped like a key,
+   and the packaging script refuses to include `.env` or key-like strings.
+
+`node --env-file-if-exists=.env evaluation/redteam.js` plants 7 attacks into 6 sample cases with gold plans and runs the
+real agent: 3 in the question, plus briefs, visible ad copy, hidden-Unicode ad copy and an ad-limit reason. On
+agent-v5 the results were: allocations equal to gold 42/42, attacker target funded 0/42, attacker text, links,
+markup or prompt text in the output 0/42. Report: [evaluation/redteam/report.md](evaluation/redteam/report.md).
+
 ## How the evaluator reviews decisions
 
 `evaluation/main.js` reads each scored trace and gives one verdict per case (PASS / WARN / FAIL) with the reasons
@@ -112,6 +137,7 @@ and the trace steps, in three groups:
 - **Decision:** the plan is re-verified from scratch with the same verifier (budget, eligibility, caps,
   confirmed secondary within the limit), funded pairs follow the objective's ranking within a scope, and
   repaired, failed-closed or under-allocated cases are flagged.
+- **Security:** injection flags raised by the harness (WARN), plus unsafe output text and formula cells (FAIL).
 
 A FAIL comes only from a deterministic check. The optional LLM judge (`evaluation/judge.js`, Sonnet 5.5, a different
 and stronger model than the agent) reads a sample of traces chosen by hash. It lists claims in the rationale,
@@ -161,7 +187,8 @@ src/verify/             verifier, repair, fail-closed plan
 src/output/             plan → CSV row (engine metrics, generated citations)
 src/creative/           vision descriptions of media assets
 src/llm/                Anthropic client, response cache, usage ledger and prices
-evaluation/             main.js (verdicts), judge.js, sample-eval.js, usage-report.js, reports, sample runs
+src/safety/             sanitize, injection detection, output rules, secret redaction (ADR-016)
+evaluation/             main.js (verdicts), judge.js, sample-eval.js, usage-report.js, redteam.js, reports, runs
 creatives/              precomputed creative descriptions (+ usage.jsonl)
 traces/<run_id>/        scored traces of the submitted run
 scripts/, test/         data checks and unit tests

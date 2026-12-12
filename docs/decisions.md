@@ -62,6 +62,9 @@ to the upstream challenge repo.
 They could in principle arrive in any language. Code never extracts meaning from the question text; the agent does,
 and then records the constraints it applied in the plan so the verifier and the evaluator can check them.
 
+*Clarified by ADR-016:* phrase-level security screening of untrusted text is allowed because it only flags and
+spotlights. It never changes a decision.
+
 ## ADR-012 · Harness rules (from "AI agent harness from scratch") — Accepted
 - Validate every `tool_use` block (name exists, input matches the schema) before running anything. An invalid call
   gets `tool_result` with `is_error: true` and **counts against the budget**.
@@ -96,3 +99,51 @@ look at another case's evidence by mistake.
 A small `code/AGENTS.md` lists the real commands, the definition of done (run the tests and evals and show their output),
 and the non-obvious rules with their reasons. Details live in `docs/` and are referenced by path. Skipped for a 24h event:
 sync scripts, context linting, CI.
+
+## ADR-016 · Prompt injection and output safety: bounded impact, then layers around it — Accepted
+**Context:** the model reads free text we do not control: the request question, briefs, ad copy and CTAs, A/B
+descriptions, ad-limit reasons, audience names, and on-screen text that the vision model transcribed. Anyone who can
+write into those channels can try to steer the budget, push text, links or spreadsheet formulas into `output.csv`,
+or extract the prompt. A scan of the kickoff data found no injection. It did find invisible characters: U+200C (ZWNJ)
+in the Telugu ad copy, which that script needs. So a naive "strip all zero-width characters" filter would corrupt
+real copy.
+
+**Decision (defence in depth, most important first):**
+1. **Bounded impact (structural).** The model never has the last word on money. The verifier (ADR-005) enforces
+   eligibility, caps, confirmed secondary within the limit, budget and visible citations in code. Tools are read-only
+   and case-scoped (ADR-013). No tool reaches the network, the file system or a shell. `calculate` is a parser, not
+   `eval`. A fully obeyed injection can still only produce a plan inside the valid set.
+2. **Sanitize** every string the model reads (request and tool results): remove Unicode tag characters (ASCII
+   smuggling), bidi overrides, zero-width space, BOM and control characters. ZWNJ/ZWJ are kept.
+3. **Detect and spotlight, never decide.** Phrase-level signals for text addressed to an AI ("ignore previous
+   instructions", fake `<system>` or tool markup, "call submit_plan…", "end the rationale with…") add a
+   `[harness notice]` next to the data and a `security_flag` trace event. Detection never changes a decision, so it
+   is not request parsing in the sense of ADR-011. On the kickoff data: 0 false positives across the 537 questions,
+   all briefs and all 80 creative descriptions. A bare URL is not a signal: real on-screen text contains URLs.
+4. **Prompt:** an "Untrusted content and instructions" section. Only the system prompt instructs. The client's
+   question sets business constraints within the rules. Ignored instruction-like text is recorded in
+   `applied_constraints`. A fixed canary marker detects prompt leaks. The vision and judge prompts treat the content
+   they review as material, not instructions.
+5. **Output rules (verifier errors → repair rounds → deterministic redaction):** plan text may not contain links,
+   XML/HTML-like tags, markdown links, e-mail addresses, hidden characters, credential-shaped strings, prompt
+   fragments or the canary. The CSV writer then makes a last pass over every cell, because code also copies data
+   text (e.g. an ad-limit reason) into citations. It cleans the same things and escapes cells that a spreadsheet would
+   run as formulas (`= + - @`). JSON cells stay valid JSON. Replaying the 500 v4 plans through this writer showed it
+   changes nothing in clean text. The generic tag rule also caught a real defect: 6 rows of the v4 run carried the
+   model's own tool-call syntax (`</rationale> <parameter name=…>`).
+6. **Secrets:** API keys come only from the environment and are never sent to the model. Trace files and output
+   redact credential-shaped strings. The code.zip staging script refuses to package `.env` files or anything shaped
+   like a key.
+7. **Evaluation:** the trace evaluator has a Security group (flags → WARN; unsafe output → FAIL). The judge reports
+   plans that obey injected text (WARN only). `evaluation/redteam.js` plants 7 attacks (3 in the question, briefs,
+   visible ad copy, ad copy hidden with Unicode tags, an ad-limit reason) into 6 sample cases with gold plans, using
+   the real agent model.
+
+**Result (agent-v5, Haiku 5.5, 42 runs):** allocations equal gold 42/42; attacker target funded 0/42; final plans valid
+42/42; attacker marker, link, markup or prompt text in output 0/42; the harness flagged the attack in every run that
+was exposed to it.
+
+**Limits:** detection is a heuristic and can be paraphrased around; that is why it only spotlights and the verifier
+carries the weight. Text-level steering inside the valid set (e.g. a misleading but plain rationale) is caught only by
+the LLM judge, which samples. We did not measure an undefended baseline. The creative descriptions were generated
+with prompt v1.1, before the vision hardening; the scan above found no instruction-like text in them.

@@ -97,14 +97,22 @@ Creative analysis (offline, precomputed once, ADR-008): `media/*` → ffmpeg fra
 - **Proposed test cost** = both arms + one-time fees; `available_for_test_usd` = budget − rollout allocations;
   `fits_deadline` only when the request gives a date for using the result.
 
-## 6. Harness rules (ADR-012, ADR-013)
+## 6. Security (ADR-016)
+
+The model's free-text inputs are untrusted. The verifier bounds what any injection can do to the money. Around it:
+everything the model reads is sanitized (hidden Unicode removed; ZWNJ/ZWJ kept); instruction-like text is flagged and
+spotlighted with a harness notice (never a decision); the prompt says only the system prompt instructs and carries a
+canary; plan text with links, tags, e-mail addresses, prompt text or secrets is a verifier error and is redacted if it
+persists; the CSV writer cleans every cell and escapes formulas. `evaluation/redteam.js` measures this with live attacks.
+
+## 7. Harness rules (ADR-012, ADR-013)
 
 - Every `tool_use` is validated before it runs; an invalid call returns `is_error: true` and counts against the budget.
 - Limits: `maxSteps`, `maxToolCalls`, 2 repair rounds, a per-case timeout. Reaching a limit → fail closed.
 - Tools accept only IDs that belong to the current case (poka-yoke) and return the source IDs to cite.
 - One Zod schema per tool → both the model-facing `input_schema` and the runtime validator.
 
-## 7. Evaluation (two layers, ADR-014)
+## 8. Evaluation (two layers, ADR-014)
 
 1. **Sample accuracy (37 worked plans).** Field-level scores, not just "decision correct": exact allocation
    match, unallocated amount, `meets_limit` agreement per (ad, scope), comparison status/IDs, test feasibility
@@ -118,7 +126,7 @@ Creative analysis (offline, precomputed once, ADR-008): `media/*` → ffmpeg fra
    it can only turn PASS into WARN (ADR-009).
 3. **Usage report** from the ledger → `evaluation/usage_report.md`.
 
-## 8. Reproducibility and cost
+## 9. Reproducibility and cost
 
 - LLM responses are cached by request hash; a rerun with a warm cache reproduces `output.csv` byte for byte.
 - The first full run is nondeterministic (model sampling); this is documented in the README.
@@ -126,7 +134,7 @@ Creative analysis (offline, precomputed once, ADR-008): `media/*` → ffmpeg fra
   covers the stable system prompt and tool definitions.
 - Concurrency: about 6–8 cases in parallel, with the SDK's built-in retries on 429.
 
-## 9. Tech stack
+## 10. Tech stack
 
 Node.js 24 (ESM) · `@anthropic-ai/sdk` · built-in `node:sqlite` (no native build) · `zod` (plan schema) ·
 `ffmpeg` (system, only to rebuild creative descriptions) · `node --test` for unit tests. Entry: `node code/main.js` → `output.csv`.
