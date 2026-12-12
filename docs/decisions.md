@@ -212,7 +212,7 @@ deterministic logic (ADR-003). Whether a reference is "the right scene" is a jud
 gold 4/4. The one remaining mismatch is an image detail written in different words. Uncached repeats: case_01,
 case_10, case_12 and case_33 were exact 3/3, and the creative cases kept their references 2/2.
 
-## ADR-020 · Known limitation: "qualifies" in decision facts anchors the model past written conditions — Proposed, not applied
+## ADR-020 · "qualifies" in decision facts anchored the model past written conditions — Accepted (agent-v9)
 **Finding (full-v8e):** case_536 funds ad_205, which passes every numeric check. The signed clearance (ad-limit_849)
 says the reminder placement needs a readable purple title card, and ad_205 does not have one. The agent read that
 condition and still reasoned it away ("that placement is not this scope"). agent-v5, which had no decision-facts
@@ -231,3 +231,12 @@ it further would require code to interpret the reason text, which ADR-003 and AD
 one submitted run would also break the "one run, one trace set, one usage report" property.
 **Other open items:** case_293 accepts a combined projection instead of the per-booking limit. case_01 omits the
 completed Boston comparison in some runs; the omission exists since agent-v5.
+
+**Update (agent-v9, after the budget was topped up):** applied as proposed, together with explicit headroom wording,
+a per-row limit rule and an analyzed-comparison rule. Results:
+- samples 37/37;
+- full run 442 PASS / 58 WARN / 0 FAIL;
+- judge 32/40 supported (v8: 20/40).
+
+Against v8, 7 decisions were corrected, 1 is ambiguous, and 4 got worse: the model now over-applies written
+conditions (case_61, case_379, case_604) or misreads one (case_249).

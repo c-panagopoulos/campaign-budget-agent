@@ -161,8 +161,9 @@ and stronger model than the agent) reads a sample of traces chosen by hash. It l
 findings and recommendations that the tool results do not support; it can only turn a PASS into a WARN (ADR-009).
 
 Development used a separate field-level scorer against the 37 sample plans (`evaluation/sample-eval.js`):
-27 development cases and 10 held out by hash. Final sample results (agent-v8, Haiku 5.5): exact allocations
+27 development cases and 10 held out by hash. Final sample results (agent-v9, Haiku 5.5): exact allocations
 27/27 dev and 10/10 held-out, unallocated amount 37/37, `meets_limit` agreement 37/37, decision-metric recall 1.00,
+analyzed comparisons 37/37,
 and creative references that name a timestamp window or a verbatim sentence are identical to gold in 4 of 4 cases
 (agent-v7: 2 of 4). The held-out set found failure modes twice: in agent-v4 the agent withheld money because of an
 analysis the client only asked to have reported, and in agent-v7 a prompt wording broke the cross-scope funding
@@ -186,34 +187,28 @@ inside the hard rules whatever the model writes, so a fresh run can vary only wi
 API response is cached on disk by a hash of the request (`cache/llm/`, not shipped). With that cache, a rerun replays
 the same responses and reproduces the same `output.csv` at no cost; without it, a rerun calls the API.
 
-The submitted `output.csv` comes from run `full-v8e-haiku` (agent-v8) at commit `7c2394d`. The first live pass
-(`full-v8-haiku`, $2.84) was followed by four short reruns. Each rerun replayed the cache and called the API only
-for the cases a harness fix changed:
-- a retry for a turn cut off at the length limit;
-- a clearer verifier message about A/B arm IDs;
-- a decision-facts status for net_value requests whose value per outcome is only in the request;
-- a rewording of that status, because our own injection scanner had flagged it.
-
-Together these reruns cost $0.56.
+The submitted `output.csv` comes from run `full-v9-haiku` (agent-v9) at commit `adf9e41`. It was one live pass:
+2,287 model calls, $2.89.
 
 **Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): all 500 plans were accepted by the
-verifier, with no repairs, and the output contract checks pass. Verdicts: 436 PASS / 64 WARN / 0 FAIL. Most WARNs
-are soft flags:
-- LLM-judge findings on the 40 sampled cases (20 supported, 20 with issues; the judge found no plan following
-  injected text);
-- qualifying room left unallocated because of a rule in the request;
-- a rationale figure that cannot be re-derived from the text.
+verifier, with no repairs, and the output contract checks pass. Verdicts: 442 PASS / 58 WARN / 0 FAIL. On the 40
+cases the judge samples, it found 16 unsupported claims, and 32 of the 40 plans were fully supported. On the same
+40 cases agent-v5 had 25 supported plans and 35 claims, and agent-v8 had 20 supported plans and 42 claims. The judge
+found no plan following injected text.
 
-Compared with the previous submission (agent-v5), 7 allocations changed. We checked each against the data:
-- 4 are corrections: the crop that removes the wrong address (case_638), two client-stated shared caps the v5 plans
-  ignored (case_221, case_416), and a superseded provisional limit (case_205);
-- 2 look like new errors: case_293 accepts a combined uninstall projection instead of the per-booking limit, and
-  case_536 overlooks a placement clearance rule;
-- 1 is ambiguous (case_86).
+**How agent-v9 changed decisions.** Against agent-v8, 12 allocations changed; we checked each one against the data.
+Seven are corrections. They apply the later signed trafficking handoff, not the superseded preliminary spec:
+- case_86, case_268, case_409, case_536 (creative and footage conditions);
+- case_188 (single-image render rule);
+- case_207 (client-stated shared cap);
+- case_293 (the secondary limit applies to each booking, not to a pooled projection).
 
-On the same 40 judge-sampled cases the judge was harsher on agent-v8 (20 supported, against 25 for agent-v5). Many
-of its v8 findings retract themselves ("…so this is consistent"). One error type is new: an off-by-one between
-"headroom" and the failing count.
+One is ambiguous (case_358). Four are new errors, where v9 applies written conditions too strictly or carelessly:
+- case_61 rejects an ad that matches the placement rule;
+- case_379 trusts a vision description ("closed-looking laptop");
+- case_249 funds a 10-second cut for a 4-second slot and proposes trimming it;
+- case_604 invents a stop from an address in the image that no written condition mentions.
+See ADR-020.
 
 ## Layout
 
