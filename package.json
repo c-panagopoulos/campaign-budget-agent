@@ -1,0 +1,21 @@
+{
+  "name": "campaign-budget-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HackerRank Orchestrate Dec 2026: agent that plans campaign budget allocations",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "start": "node --disable-warning=ExperimentalWarning main.js",
+    "check:evidence": "node --disable-warning=ExperimentalWarning scripts/check-evidence.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
+    "zod": "^4.6.7"
+  }
+}
