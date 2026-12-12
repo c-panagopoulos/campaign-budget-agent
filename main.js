@@ -14,7 +14,7 @@ import { Dataset, readCsv, normaliseRequest, resolveDatasetDir } from './src/rep
 import { AnthropicModel, ResponseCache, UsageLedger, MODELS } from './src/llm/index.js';
 import { runAgent, Trace } from './src/agent/index.js';
 import { AGENT_PROMPT_VERSION } from './src/agent/prompts.js';
-import { planToRow, rowsToCsv, HEADER } from './src/output/index.js';
+import { planToRow, rowsToCsv, HEADER, emergencyRow } from './src/output/index.js';
 import { mapLimit } from './src/util/concurrency.js';
 import { failClosedPlan } from './src/verify/index.js';
 
@@ -41,21 +41,30 @@ const ds = new Dataset(datasetDir);
 const ledger = new UsageLedger();
 const llm = new AnthropicModel({ ledger, cache: new ResponseCache(process.env.LLM_CACHE_DIR ?? path.join(root, 'cache/llm')) });
 const ctx = { creativeCacheDir: path.join(root, 'creatives') };
+if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) console.warn('WARNING: no ANTHROPIC_API_KEY in the environment (see .env.example): only responses already in the cache can be replayed; other cases will fail closed.');
 
 console.log(`run ${runId}: ${requests.length} requests, model ${model}, effort ${effort}, git ${gitSha}`);
 const started = Date.now();
 let done = 0;
 const results = await mapLimit(requests, Number(opt('--concurrency', 6)), async (req) => {
-  const view = ds.view(req);
   const trace = new Trace(runId, req.case_id);
+  let view = null;
   let r;
   try {
+    view = ds.view(req);
     r = await runAgent({ view, llm, model, effort, ctx, trace });
   } catch (e) { // a bug must never drop a case: fail closed and record it
     trace.add('harness_error', { error: String(e?.stack ?? e) });
-    r = { plan: failClosedPlan(view, 'internal error'), status: 'failed_closed:harness_error', repairs: [], verifier: [], steps: 0, toolCalls: 0, retrieved: [] };
+    r = { plan: view ? failClosedPlan(view, 'internal error') : null, status: 'failed_closed:harness_error', repairs: [], verifier: [], steps: 0, toolCalls: 0, retrieved: [] };
   }
-  const row = planToRow(view, r.plan);
+  let row;
+  try {
+    row = r.plan ? planToRow(view, r.plan) : emergencyRow(req, 'internal error');
+  } catch (e) { // even writing the row failed: emit a contract-valid row with nothing funded
+    trace.add('harness_error', { stage: 'output_row', error: String(e?.stack ?? e) });
+    r.status = 'failed_closed:harness_error';
+    row = emergencyRow(req, 'internal error');
+  }
   trace.add('output_row', { row });
   writeFileSync(path.join(runDir, 'cases', `${req.case_id}.jsonl`), trace.toJSONL());
   done += 1;
@@ -93,4 +102,8 @@ writeFileSync(path.join(runDir, 'summary.json'), JSON.stringify(summary, null, 2
 writeFileSync(path.join(runDir, 'usage.jsonl'), ledger.entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
 console.log(JSON.stringify({ out: outFile, statuses: summary.statuses, contract_problems: problems.length, usage: summary.usage_live_only }, null, 2));
 ds.close();
-process.exitCode = problems.length ? 1 : 0;
+const operational = results.filter((x) => /failed_closed:(model_error|harness_error)/.test(x.status));
+if (operational.length) {
+  console.error(`WARNING: ${operational.length} case(s) failed closed for operational reasons (API or harness error), e.g. ${operational.slice(0, 5).map((x) => x.case_id).join(', ')}. Their rows fund nothing. Check the traces and rerun.`);
+}
+process.exitCode = problems.length || operational.length ? 1 : 0;

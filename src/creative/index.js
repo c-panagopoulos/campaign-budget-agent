@@ -152,5 +152,6 @@ export async function describeAsset({ llm, datasetDir, mediaPath, cacheDir, work
 export function readCreative(cacheDir, mediaPath) {
   if (!mediaPath) return null;
   const f = path.join(cacheDir, `${assetKey(mediaPath)}.json`);
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  if (!existsSync(f)) return null;
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return { error: 'creative description unreadable' }; }
 }

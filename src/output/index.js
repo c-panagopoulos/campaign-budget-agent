@@ -104,6 +104,25 @@ export function planToRow(view, plan) {
  * ad-limit reason in a citation), so every cell is cleaned: hidden characters removed, credential-shaped strings,
  * links, markup and e-mail addresses redacted, and text cells that a spreadsheet would run as a formula escaped. JSON cells stay valid JSON.
  */
+/**
+ * Last-resort row when even the case view cannot be built (a malformed request row): nothing funded, the whole budget
+ * unallocated, a valid contract row. Fail closed without touching the data repository.
+ */
+export function emergencyRow(req, reason) {
+  const budget = Number.isFinite(Number(req?.budget_usd)) ? Number(req.budget_usd) : 0;
+  const id = String(req?.case_id ?? '');
+  return finalizeRow({
+    case_id: id,
+    allocations_json: '[]',
+    unallocated_budget_usd: budget,
+    decision_metrics_json: '[]',
+    creative_recommendations_json: '[]',
+    comparisons_json: '[]',
+    evidence_refs_json: JSON.stringify([{ source_id: id, detail: `Budget $${budget}` }]),
+    rationale: `No allocation: the request could not be processed (${reason}). The full $${budget} stays unallocated until it is reviewed.`,
+  });
+}
+
 export function finalizeRow(row) {
   const out = {};
   for (const [k, v] of Object.entries(row)) {

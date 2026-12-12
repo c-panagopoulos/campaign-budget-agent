@@ -111,7 +111,8 @@ export function readLayouts(layoutDir, mediaPath) {
   const images = mediaPath.split('\n').map((p) => p.trim()).filter(Boolean);
   const records = images.map((p) => {
     const f = path.join(layoutDir, `${assetKey(p)}.json`);
-    return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+    if (!existsSync(f)) return null;
+    try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return { error: 'layout unreadable' }; }
   });
   return records.every((r) => r === null) ? null : records;
 }

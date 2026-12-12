@@ -86,7 +86,8 @@ export class ResponseCache {
   file(key) { return path.join(this.dir, key.slice(0, 2), `${key}.json`); }
   get(key) {
     const f = this.file(key);
-    return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+    if (!existsSync(f)) return null;
+    try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } // a corrupt entry is a miss: call again
   }
   set(key, value) {
     const f = this.file(key);

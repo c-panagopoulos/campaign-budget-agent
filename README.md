@@ -187,7 +187,10 @@ inside the hard rules whatever the model writes, so a fresh run can vary only wi
 API response is cached on disk by a hash of the request (`cache/llm/`, not shipped). With that cache, a rerun replays
 the same responses and reproduces the same `output.csv` at no cost; without it, a rerun calls the API.
 
-The submitted `output.csv` comes from run `full-v10b-haiku` (agent-v10) at commit `4c5ad51`. The live pass
+The submitted `output.csv` comes from run `full-v10b-haiku` (agent-v10) at commit `4c5ad51`. Later commits change
+documentation and add error handling for failure paths only: a malformed request row, a corrupt cache or creative
+file, a missing API key. A full replay from the response cache with the final code reproduces the submitted
+`output.csv` byte for byte. The live pass
 (`full-v10-haiku`, 2,209 calls, $2.75) was followed by one cache replay. That replay called the API only for the 16
 turns a clearer verifier message changed ($0.035): case_532 had lost a correct allocation after three repair rounds
 because the model never added the `unit_values` entry the error asked for.

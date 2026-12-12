@@ -113,3 +113,22 @@ test('agent loop: a turn cut off at max_tokens is retried once with a brevity no
   const r2 = await runAgent({ view: ds.view(req), llm: twice, model: 'm', ctx, trace: new Trace('t', 'case_01') });
   assert.equal(r2.status, 'failed_closed:max_tokens');
 });
+
+test('error handling: corrupt cache entry is a miss, emergency row is contract-valid', async () => {
+  const { ResponseCache } = await import('../src/llm/index.js');
+  const { emergencyRow, HEADER } = await import('../src/output/index.js');
+  const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const os = await import('node:os');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cache-'));
+  const cache = new ResponseCache(dir);
+  const k = cache.key({ a: 1 });
+  mkdirSync(path.dirname(cache.file(k)), { recursive: true });
+  writeFileSync(cache.file(k), '{"truncated":');
+  assert.equal(cache.get(k), null);
+
+  const row = emergencyRow({ case_id: 'case_x', budget_usd: 120 }, 'test');
+  assert.deepEqual(Object.keys(row), HEADER);
+  assert.equal(row.unallocated_budget_usd, 120);
+  assert.equal(row.allocations_json, '[]');
+  assert.ok(Array.isArray(JSON.parse(row.evidence_refs_json)));
+});

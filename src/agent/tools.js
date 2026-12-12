@@ -158,7 +158,7 @@ export function buildTools(view, ctx) {
           note(adId);
           const c = readCreative(ctx.creativeCacheDir, ad.media_path);
           const layouts = readLayouts(path.join(ctx.creativeCacheDir, 'layout'), ad.media_path);
-          const layout = layouts?.map((l, i) => (l ? {
+          const layout = layouts?.map((l, i) => (l?.error ? { ...(layouts.length > 1 ? { card: i + 1 } : {}), error: l.error } : l ? {
             ...(layouts.length > 1 ? { card: i + 1 } : {}), width_px: l.width_px, height_px: l.height_px, note: l.note,
             text_blocks: l.text_blocks, elements: l.elements,
           } : null));
