@@ -25,7 +25,7 @@ cp code/evaluation/evaluation.md code/evaluation/evaluation.json code/evaluation
 if find submission-stage \( -name '.env' -o -name 'node_modules' -o -name '*.pem' -o -name '*.key' \) | grep -q .; then
   echo "refusing: secret or dependency folder in stage"; exit 1
 fi
-if grep -rIl 'sk-ant-' submission-stage >/dev/null; then echo "refusing: something looks like an API key"; exit 1; fi
+if grep -rIlE 'sk-an[t]-[A-Za-z0-9]' submission-stage >/dev/null; then echo "refusing: something looks like an API key"; exit 1; fi
 
 [ -f code.zip ] && mv code.zip "code.zip.bak-$(date +%s)"
 (cd submission-stage && zip -qr ../code.zip .)
