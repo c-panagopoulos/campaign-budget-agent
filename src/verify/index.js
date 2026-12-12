@@ -44,7 +44,7 @@ export function verifyPlan(view, plan) {
     if (!p) { errors.push(`${where}: no delivery of ${a.ad_variant_id} in ${a.scope_id} is visible at the cutoff, so there is no evidence to fund it`); continue; }
     if (p.secondary.status !== 'confirmed') errors.push(`${where}: secondary metric ${req.secondary_metric} is ${p.secondary.status} at the cutoff; do not fund without confirmed evidence`);
     else if (p.secondary.meets_limit !== true) errors.push(`${where}: secondary ${p.secondary.value}% does not meet ${req.secondary_operator} ${req.secondary_limit_pct}%`);
-    if (p.primary.status !== 'confirmed') errors.push(`${where}: primary metric is ${p.primary.status}${req.objective === 'net_value' && p.economics?.unit_value_usd == null ? ' (net_value needs unit_values for this ad)' : ''}`);
+    if (p.primary.status !== 'confirmed') errors.push(`${where}: primary metric is ${p.primary.status}${req.objective === 'net_value' && p.economics?.unit_value_usd == null ? ` (net_value: add to the plan's top-level unit_values an entry {"ad_id":"${a.ad_variant_id}","unit_value_usd":VALUE_PER_OUTCOME_FROM_THE_REQUEST,"source":"WHERE_THE_REQUEST_STATES_IT"})` : ''}`);
     perPair.set(key(a.ad_variant_id, a.scope_id), (perPair.get(key(a.ad_variant_id, a.scope_id)) ?? 0) + a.allocation_usd);
     perScope.set(a.scope_id, (perScope.get(a.scope_id) ?? 0) + a.allocation_usd);
     total += a.allocation_usd;
