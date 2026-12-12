@@ -414,7 +414,7 @@ export function decisionFacts(view, econByAd = {}) {
     else if (ad?.ad_source !== 'campaign') f.status = 'not fundable: peer ad (benchmark only)';
     else if (p.secondary.status !== 'confirmed') f.status = 'not fundable today: secondary metric pending';
     else if (p.primary.status !== 'confirmed' && req.objective === 'net_value' && p.primary.value === null && !econByAd[p.ad_variant_id]) {
-      f.status = 'not ranked yet: no value per outcome. If the request states one (or a rule to compute it), call get_decision_facts again with unit_values; otherwise the primary is unavailable';
+      f.status = 'not ranked yet: value per outcome missing. Ranking it needs unit_values taken from the request (a stated value or rule); without one the primary stays unavailable';
     } else if (p.primary.status !== 'confirmed') f.status = 'not fundable today: primary metric pending';
     else if (p.secondary.meets_limit !== true) f.status = `not fundable: ${p.secondary.value}% does not meet ${op} ${lim}%`;
     else {
@@ -454,7 +454,7 @@ export function decisionFacts(view, econByAd = {}) {
       .sort((a, b) => (lowerIsBetter ? get(pairOf(a)) - get(pairOf(b)) : get(pairOf(b)) - get(pairOf(a))))
       .map((f) => `${f.ad_variant_id} in ${f.scope_id} (${label(pairOf(f))}, cap $${f.effective_cap_usd})`);
     if (o.length) return o;
-    return facts.some((f) => f.status.startsWith('not ranked yet')) ? 'not ranked yet: pass unit_values (see pair status)' : 'no qualifying pair';
+    return facts.some((f) => f.status.startsWith('not ranked yet')) ? 'not ranked yet: unit_values needed (see pair status)' : 'no qualifying pair';
   };
   const orders = { funding_order: orderBy((p) => p.primary.value, (p) => `${p.primary.name} ${p.primary.value}`) };
   if (req.objective === 'net_value') {
