@@ -52,8 +52,10 @@ const md = [
   '',
   '## Run that produced output.csv',
   '',
-  `- Requests: ${nCases}. Statuses: ${Object.entries(summary.statuses).map(([k, v]) => `${k} ${v}`).join(', ')}. Wall time: ${summary.duration_s} s.`,
-  `- Model calls: ${agentCalls} (${replayed} replayed from the response cache at no cost).`,
+  `- Requests: ${nCases}. Statuses: ${Object.entries(summary.statuses).map(([k, v]) => `${k} ${v}`).join(', ')}. Wall time: ${summary.duration_s} s${agent.length && agent.every((e) => e.cached) ? ' (the final cache replay, not the live run)' : ''}.`,
+  replayed === agentCalls && agentCalls > 0
+    ? `- Model calls: ${agentCalls}. The submitted \`output.csv\` was written by a final replay of this run: every response came from the response cache (identical requests, identical responses, $0), after a change that touched only the CSV writer's text redaction. The token counts and costs below are those the API returned for the original live calls, which the cache stores with each response. The live run's console summary reported the same total.`
+    : `- Model calls: ${agentCalls} (${replayed} replayed from the response cache at no cost).`,
   `- Cost: **${usd(agentCost)}** in total, **${usd(agentCost / nCases)}** per request on average (median ${usd(pct(0.5))}, p90 ${usd(pct(0.9))}, max ${usd(costs.at(-1) ?? 0)}).`,
   `- Average per request: ${(agentCalls / nCases).toFixed(2)} calls, ${int(sumTok('input_tokens') / nCases)} uncached input, ${int(sumTok('cache_creation_input_tokens') / nCases)} cache-write, ${int(sumTok('cache_read_input_tokens') / nCases)} cache-read and ${int(sumTok('output_tokens') / nCases)} output tokens.`,
   '',

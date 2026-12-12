@@ -144,7 +144,7 @@ and stronger model than the agent) reads a sample of traces chosen by hash. It l
 findings and recommendations that the tool results do not support; it can only turn a PASS into a WARN (ADR-009).
 
 Development used a separate field-level scorer against the 37 sample plans (`evaluation/sample-eval.js`):
-27 development cases and 10 held out by hash. Final sample results (agent-v4, Haiku 5.5): exact allocations
+27 development cases and 10 held out by hash. Final sample results (agent-v5, Haiku 5.5): exact allocations
 27/27 dev and 10/10 held-out, unallocated amount 37/37, `meets_limit` agreement 37/37, decision-metric recall 1.00.
 The held-out set found one failure mode (the agent withheld money because of an analysis the client only asked
 to have reported). The fix is a general rule, but after that fix the held-out set is no longer an unseen measure.
@@ -167,14 +167,17 @@ inside the hard rules whatever the model writes, so a fresh run can vary only wi
 API response is cached on disk by a hash of the request (`cache/llm/`, not shipped). With that cache, a rerun replays
 the same responses and reproduces the same `output.csv` at no cost; without it, a rerun calls the API.
 
-The submitted `output.csv` comes from run `full-v4-haiku` at commit `a5caec7` (agent-v4). Later commits changed only
-documentation, evaluation tooling, the dataset-path option and the location of `creatives/`; the agent, tools,
-prompts, verifier and CSV writer are unchanged.
+The submitted `output.csv` comes from run `full-v5-haiku` (agent-v5, with the ADR-016 safety layers) at commit
+`497264e`. The live run made 2,095 model calls. A final replay from the response cache ($0) applied the last writer
+change, which only affects how redacted text looks.
 
-**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): 500/500 plans accepted by the verifier (no
-repair or fail-closed case), output contract checks pass, 416 PASS / 84 WARN / 0 FAIL. Most WARNs are soft
-flags: rationale figures that a tool did not print, qualifying room left unallocated because of a rule in the
-request, or LLM-judge findings on the 40 sampled cases.
+**Full-run results** ([evaluation/evaluation.md](evaluation/evaluation.md)): 497 plans accepted by the verifier and 3
+repaired; output contract checks pass; 424 PASS / 76 WARN / 0 FAIL. In all 3 repaired cases the model kept leaking its
+own tool-call syntax into `what_would_change_the_plan`, and only the text was redacted: their allocations are
+unchanged. Most WARNs are soft flags: rationale figures that no tool printed, qualifying room left unallocated
+because of a rule in the request, or LLM-judge findings on the 40 sampled cases. The judge found no plan following
+injected text. The previous run (agent-v4) scored 416 PASS / 84 WARN; under the new output checks, 6 of its rows would
+have failed for leaked markup.
 
 ## Layout
 
