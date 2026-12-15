@@ -4,10 +4,12 @@
 
 **An AI agent that decides where a marketing agency's next dollar should go, and proves every number it uses.**
 
-Built in 24 hours for **HackerRank Orchestrate (December 2026)**: *"Are the Campaigns Working?"*
+Built in under 7 hours, during the 24-hour **HackerRank Orchestrate (December 2026)**: *"Are the Campaigns Working?"*
+
+Built with **Claude Code**: I decided the architecture and the design decisions, and had Claude Code implement, test and check its own work. The development transcript was part of the judging.
 
 [![Bronze medal](https://img.shields.io/badge/HackerRank_Orchestrate-🥉_Bronze_Medal-CD7F32?style=for-the-badge)](https://www.hackerrank.com/orchestrate)
-[![Rank](https://img.shields.io/badge/Rank-%23534_of_4%2C448_(top_12%25)-2EA44F?style=for-the-badge)](https://www.hackerrank.com/orchestrate)
+[![Rank](https://img.shields.io/badge/Rank-%23534_of_4%2C459_(top_13%25)-2EA44F?style=for-the-badge)](https://www.hackerrank.com/orchestrate)
 
 [![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Claude API](https://img.shields.io/badge/Claude_API-Haiku_5.5_·_Sonnet_5.5-D97757?logo=anthropic&logoColor=white)](https://docs.anthropic.com)
@@ -132,10 +134,10 @@ flowchart TD
 
 | Metric | Result |
 |---|---|
-| Final rank | **#534 / 4,448** (top 12%, Bronze) |
+| Final rank | **#534 / 4,459** (top 13%, Bronze) |
 | Code score | **27.0 / 30** |
 | Output score | **24.3 / 30** |
-| Labelled samples, exact plan | **36 / 37** |
+| Labelled samples, exact allocations | **36 / 37** |
 | Hard-check failures (500 cases) | **0** |
 | Prompt-injection runs resisted | **42 / 42** |
 | Cost per request | **≈ $0.006** |
@@ -161,7 +163,7 @@ pie showData
 
 The evaluator works on two layers ([`evaluation/`](evaluation)):
 
-1. **With an answer key:** the 37 sample requests with reference plans. Scoring is **field-level**: allocations, unallocated amount, `meets_limit` per row, comparison IDs, citations. Grading only the final decision would hide errors. The samples are split into **27 dev / 10 held-out**, so the prompts can't be tuned to the test.
+1. **With an answer key:** the 37 sample requests with reference plans. Scoring is **field-level**: allocations, unallocated amount, `meets_limit` per row, comparison IDs, citations. Grading only the final decision would hide errors. The samples are split into **27 dev / 10 held-out**, to catch prompts tuned to the dev cases. The held-out set found two failure modes; after fixing them it is no longer an unseen measure.
 2. **Without an answer key:** the 500 scored requests. Each case is reviewed from its trace on four axes:
    - **Evidence:** was the right data retrieved, all of it visible at the cutoff?
    - **Reasoning:** does every $ and % figure in the text trace back to the evidence? Is the test-cost arithmetic right?
@@ -249,7 +251,7 @@ None of these needs an API key. They only read the challenge dataset.
 
 ## What I learned
 
-This was my second Orchestrate. In the first one (October 2026) I couldn't do the AI interview because of a camera problem, and I finished around the top 35%. The judges' feedback was specific: broken regexes, a verifier that only *logged* problems, no fail-closed path, and no field-level evaluation. This project fixes each of those on purpose, and each fix is recorded as an ADR in [`docs/decisions.md`](docs/decisions.md).
+This was my second Orchestrate. In the first one (October 2026) I couldn't do the AI interview because of a camera problem, and I finished in the top 37% (#1,494). The judges' feedback was specific: broken regexes, a verifier that only *logged* problems, no fail-closed path, and no field-level evaluation. This project fixes each of those on purpose, and each fix is recorded as an ADR in [`docs/decisions.md`](docs/decisions.md).
 
 My favourite bug ([ADR-020](docs/decisions.md)): the agent funded an ad that passed every numeric check, but the client's approval carried a **written** condition the ad didn't meet. The cause was my own tool. It labelled the ad *"qualifies"*, which sounded like a final verdict, so the model trusted it. Renaming the label to *"passes the numeric checks"* fixed it. **Tool output is part of the prompt.**
 
