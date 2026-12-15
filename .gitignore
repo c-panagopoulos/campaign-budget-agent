@@ -1,0 +1,15 @@
+node_modules/
+.env
+# challenge data and everything derived from it (HackerRank's, not redistributed)
+dataset/
+creatives/
+cache/
+traces/
+evaluation/runs/
+evaluation/evaluation.md
+evaluation/evaluation.json
+evaluation/redteam/traces/
+evaluation/redteam/results.json
+.work/
+output.csv
+*.zip

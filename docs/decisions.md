@@ -163,7 +163,7 @@ Videos are out of scope: their timeline already carries the timing that video qu
 **Alternatives:** (a) ask for positions in the original description prompt. We would have had to rebuild all
 descriptions and re-check them against the earlier ones. The separate pass leaves the existing descriptions
 untouched. (b) OCR with bounding boxes: one more native dependency, and it misses graphic elements (logo, product).
-**Result:** 60 images, 0 failures, $0.47 once. Amul (case_638) measured 81–87%, matching the manual check. The Ford
+**Result:** 60 images, 0 failures, $0.47 once. One image (case_638) measured 81–87%, matching the manual check. A second
 image was checked visually. With agent-v6, case_638 funds the ad, citing the crop, and case_639 correctly stays 0.
 
 ## ADR-018 · Deterministic decision facts for the explanation — Accepted
