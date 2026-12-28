@@ -9,7 +9,7 @@ Built in under 7 hours, during the 24-hour **HackerRank Orchestrate (December 20
 Built with **Claude Code**: I decided the architecture and the design decisions, and had Claude Code implement, test and check its own work. The development transcript was part of the judging.
 
 [![Bronze medal](https://img.shields.io/badge/HackerRank_Orchestrate-🥉_Bronze_Medal-CD7F32?style=for-the-badge)](https://www.hackerrank.com/orchestrate)
-[![Rank](https://img.shields.io/badge/Rank-%23534_of_4%2C459_(top_13%25)-2EA44F?style=for-the-badge)](https://www.hackerrank.com/orchestrate)
+[![Rank](https://img.shields.io/badge/Rank-%23534_of_4%2C459_(top_12%25)-2EA44F?style=for-the-badge)](https://www.hackerrank.com/orchestrate)
 
 [![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Claude API](https://img.shields.io/badge/Claude_API-Haiku_5.5_·_Sonnet_5.5-D97757?logo=anthropic&logoColor=white)](https://docs.anthropic.com)
@@ -134,7 +134,7 @@ flowchart TD
 
 | Metric | Result |
 |---|---|
-| Final rank | **#534 / 4,459** (top 13%, Bronze) |
+| Final rank | **#534 / 4,459** (top 12%, Bronze) |
 | Code score | **27.0 / 30** |
 | Output score | **24.3 / 30** |
 | Labelled samples, exact allocations | **36 / 37** |
